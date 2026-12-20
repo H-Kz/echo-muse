@@ -123,6 +123,8 @@ data class EchoMuseUiState(
     val lastWakeScore: Float = 0f,
     val callPhase: CallPhase = CallPhase.IDLE,
     val transcriptText: String = "",
+    val captionUser: String = "",
+    val captionMuse: String = "",
     val hangupSeconds: Int = 0,
     val pinnedNotice: String = "",
     val nightDimEnabled: Boolean = false,
@@ -270,7 +272,8 @@ A bedside and desk smart display running Echo Muse on LineageOS 18.1 with a 960x
 - Supports `device.health` to inspect uptime, memory, Wi-Fi and wake-word status.
 - Supports `display.card` to pin or clear a short reminder or status note on the ambient clock screen.
 - Supports `dashboard.html.get` to read the current standby dashboard HTML.
-- Supports `dashboard.html.update` to replace the standby dashboard HTML and reload it."""
+- Supports `dashboard.html.update` to replace the standby dashboard HTML and reload it.
+- During a voice call the dashboard stays visible and the app calls `window.onEchoCaption({userText, museText, speaking, active, status})`. If the page does not define it, a default panel covers the left half and hides `#wrap`. `active` is false when the call ends. Keep the bottom 100 px of the left half free for the native avatar and buttons."""
 
     internal var dashboardHtml = DashboardHtmlStore(
         File(android.os.Environment.getExternalStorageDirectory(), "echo-muse/dashboard"),
@@ -392,6 +395,8 @@ A bedside and desk smart display running Echo Muse on LineageOS 18.1 with a 960x
                 },
                 pinnedNotice = if (sameOwner) prev.pinnedNotice else "",
                 transcriptText = if (sameOwner) prev.transcriptText else "",
+                captionUser = if (sameOwner) prev.captionUser else "",
+                captionMuse = if (sameOwner) prev.captionMuse else "",
                 linkStatusText = if (pairing == null) {
                     "未ペアリング"
                 } else if (effectiveConnected) {
@@ -657,6 +662,8 @@ A bedside and desk smart display running Echo Muse on LineageOS 18.1 with a 960x
                 avatarAssets = AvatarAssets(),
                 pinnedNotice = "",
                 transcriptText = "",
+                captionUser = "",
+                captionMuse = "",
                 setupOverrideStep = 2,
             )
         }
@@ -695,6 +702,8 @@ A bedside and desk smart display running Echo Muse on LineageOS 18.1 with a 960x
                 it.copy(
                     callPhase = CallPhase.LISTENING,
                     transcriptText = "",
+                    captionUser = "",
+                    captionMuse = "",
                     micRms = 1100,
                 )
             }
@@ -705,6 +714,8 @@ A bedside and desk smart display running Echo Muse on LineageOS 18.1 with a 960x
                         callPhase = CallPhase.IDLE,
                         hangupSeconds = 0,
                         transcriptText = "",
+                        captionUser = "",
+                        captionMuse = "",
                         setupOverrideStep = null,
                         errorSeverity = ErrorSeverity.NONE,
                         errorMessage = "",
@@ -765,6 +776,8 @@ A bedside and desk smart display running Echo Muse on LineageOS 18.1 with a 960x
                     callPhase = CallPhase.CONNECTING,
                     hangupSeconds = 0,
                     transcriptText = "",
+                    captionUser = "",
+                    captionMuse = "",
                     liveVideoActive = false,
                     videoTransport = "",
                     errorSeverity = ErrorSeverity.NONE,
@@ -969,6 +982,7 @@ A bedside and desk smart display running Echo Muse on LineageOS 18.1 with a 960x
                 }
                 var activeRespId: String? = null
                 val transcriptBuilder = StringBuilder()
+                val captions = CaptionTurns()
                 var readyReceived = false
 
                 fun buildCall(session: LinkSession, usedPrewarmed: Boolean): RealtimeVoiceCall =
@@ -1012,11 +1026,16 @@ A bedside and desk smart display running Echo Muse on LineageOS 18.1 with a 960x
                                         if (transcriptBuilder.isNotEmpty()) transcriptBuilder.append("\n\n")
                                     }
                                     transcriptBuilder.append(cleaned)
+                                    captions.reply(ev.responseId, cleaned)
                                     silenceTimer.reply(transcriptBuilder.takeLast(32).toString())
                                     val textNow = transcriptBuilder.toString().takeLast(2400)
                                     _state.update { s ->
                                         if (isCallGenActive(callGen) && s.callPhase != CallPhase.IDLE) {
-                                            s.copy(callPhase = CallPhase.SPEAKING, transcriptText = textNow)
+                                            s.copy(
+                                                callPhase = CallPhase.SPEAKING,
+                                                transcriptText = textNow,
+                                                captionMuse = captions.museText,
+                                            )
                                         } else s
                                     }
                                 }
@@ -1027,11 +1046,24 @@ A bedside and desk smart display running Echo Muse on LineageOS 18.1 with a 960x
                                         if (transcriptBuilder.isEmpty()) {
                                             transcriptBuilder.append(cleaned)
                                         }
+                                        captions.replyDone(ev.responseId, cleaned)
                                         _state.update { s ->
                                             if (isCallGenActive(callGen) && s.callPhase != CallPhase.IDLE) {
-                                                s.copy(transcriptText = transcriptBuilder.toString().takeLast(2400))
+                                                s.copy(
+                                                    transcriptText = transcriptBuilder.toString().takeLast(2400),
+                                                    captionMuse = captions.museText,
+                                                )
                                             } else s
                                         }
+                                    }
+                                }
+                                is VoiceCallEvent.UserTranscript -> {
+                                    val replyPlaying = _state.value.callPhase == CallPhase.SPEAKING
+                                    captions.user(ev.itemId, sanitizeDisplayText(ev.text), ev.final, replyPlaying)
+                                    _state.update { s ->
+                                        if (isCallGenActive(callGen) && s.callPhase != CallPhase.IDLE) {
+                                            s.copy(captionUser = captions.userText, captionMuse = captions.museText)
+                                        } else s
                                     }
                                 }
                                 is VoiceCallEvent.AudioLevel -> {
@@ -1735,6 +1767,8 @@ A bedside and desk smart display running Echo Muse on LineageOS 18.1 with a 960x
                     },
                     pinnedNotice = if (sameOwner) prev.pinnedNotice else "",
                     transcriptText = if (sameOwner) prev.transcriptText else "",
+                    captionUser = if (sameOwner) prev.captionUser else "",
+                    captionMuse = if (sameOwner) prev.captionMuse else "",
                     errorSeverity = ErrorSeverity.NONE,
                     errorMessage = "",
                 )
@@ -1952,6 +1986,8 @@ A bedside and desk smart display running Echo Muse on LineageOS 18.1 with a 960x
                 museName = "Muse",
                 pinnedNotice = "",
                 transcriptText = "",
+                captionUser = "",
+                captionMuse = "",
                 setupOverrideStep = if (s.hasSdkToken) 2 else 1,
                 errorSeverity = ErrorSeverity.AUTH_REQUIRED,
                 pairingStatusText = message,

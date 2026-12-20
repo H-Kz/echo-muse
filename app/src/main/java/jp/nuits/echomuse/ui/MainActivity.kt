@@ -255,6 +255,9 @@ class MainActivity : Activity() {
     private lateinit var talk: TextView
     private lateinit var dashboard: DashboardView
     private lateinit var standbyControls: FrameLayout
+    private lateinit var idleButtons: FrameLayout
+    private lateinit var talkButtons: FrameLayout
+    private lateinit var talkBargeInBtn: TextView
     private lateinit var standbyNightBtn: TextView
     private lateinit var standbyPrimaryCard: FrameLayout
     private lateinit var standbyAvatarImage: ImageView
@@ -307,6 +310,7 @@ class MainActivity : Activity() {
     private var lastRenderedTranscript = ""
 
     companion object {
+        private const val FADE_MS = 350L
         private const val DASHBOARD_CHECK_MS = 60_000L
         private val CONTROL_SHIFTS = listOf(4f to -3f, -3f to 4f, 3f to 3f, -4f to -4f)
         private const val REQ_PERMISSIONS = 2001
@@ -530,6 +534,10 @@ class MainActivity : Activity() {
             contentDescription = "Muse と話す"
         }
         panel.place(standbyPrimaryCard, 24, 392, 72, 72)
+        idleButtons = FrameLayout(context)
+        panel.addView(idleButtons, MATCH_PARENT, MATCH_PARENT)
+        talkButtons = buildTalkButtons()
+        panel.addView(talkButtons, MATCH_PARENT, MATCH_PARENT)
         standbyAvatarImage = ImageView(context).apply { scaleType = ImageView.ScaleType.FIT_CENTER }
         standbyPrimaryCard.place(standbyAvatarImage, 3, 6, 66, 66)
         standbyAvatarVideo = avatarVideo()
@@ -539,22 +547,55 @@ class MainActivity : Activity() {
             setTextColor(ink)
             setOnClickListener { standbyPrimaryCard.performClick() }
         }
-        panel.place(talk, 106, 402, 230, 52)
+        idleButtons.place(talk, 106, 402, 230, 52)
         standbyNightBtn = roundButton(R.drawable.ic_moon, "夜間モード") { EchoMuseRuntime.toggleNightDim() }
-        panel.place(standbyNightBtn, 346, 401, 54, 54)
+        idleButtons.place(standbyNightBtn, 346, 401, 54, 54)
         val gear = roundButton(R.drawable.ic_gear, "設定") {
             renderSettings(EchoMuseRuntime.state.value)
             settingsOverlay.visibility = View.VISIBLE
         }
-        panel.place(gear, 410, 401, 54, 54)
+        idleButtons.place(gear, 410, 401, 54, 54)
         micState = label("", 1).apply { setPadding(10, 0, 0, 0) }
-        panel.place(micState, 468, 401, 46, 54)
+        idleButtons.place(micState, 468, 401, 46, 54)
         // Connection errors, and the Muse name while no avatar is available.
         standbyPrimaryTitle = label("", 18, true).apply {
             background = roundedBg(0xD911172E.toInt(), 18f)
             setPadding(16, 0, 16, 0)
         }
         panel.place(standbyPrimaryTitle, 24, 326, 440, 58)
+    }
+
+    // Shown in place of the standby buttons while a voice call runs over the dashboard.
+    private fun buildTalkButtons() = FrameLayout(this).apply {
+        visibility = View.GONE
+        place(label("終了", 20, true).apply {
+            background = roundedBg(0xFFFA686D.toInt(), 26f)
+            setTextColor(0xFF240D14.toInt())
+            icon(R.drawable.ic_phone, 24, 0xFF240D14.toInt())
+            setPadding(28, 0, 28, 0)
+            setOnClickListener { EchoMuseRuntime.hangupCall() }
+        }, 106, 402, 140, 52)
+        talkBargeInBtn = label("割り込む", 20, true).apply {
+            setTextColor(ink)
+            background = roundedBg(mint, 26f)
+            setOnClickListener {
+                if (EchoMuseRuntime.state.value.callPhase == CallPhase.SPEAKING) EchoMuseRuntime.bargeInCall()
+            }
+        }
+        place(talkBargeInBtn, 258, 402, 140, 52)
+    }
+
+    private fun View.fade(show: Boolean) {
+        if (tag == show) return
+        tag = show
+        animate().cancel()
+        if (show) {
+            if (visibility != View.VISIBLE) alpha = 0f
+            visibility = View.VISIBLE
+            animate().alpha(1f).setDuration(FADE_MS).withEndAction(null).start()
+        } else {
+            animate().alpha(0f).setDuration(FADE_MS).withEndAction { visibility = View.GONE }.start()
+        }
     }
 
     private fun buildCallLayout() = FrameLayout(this).apply {
@@ -868,18 +909,24 @@ class MainActivity : Activity() {
         perimeterView.setSignal(sig, applyLowBrightness)
         perimeterView.setCountdown(if (sig == PerimeterFrameView.SignalMode.LISTENING) st.hangupSeconds else 0)
 
-        standbyContainer.visibility = if (stage == ScreenStage.STANDBY) View.VISIBLE else View.GONE
-        callContainer.visibility = if (stage == ScreenStage.CALL) View.VISIBLE else View.GONE
+        // Voice calls run over the dashboard. Video calls, and a missing WebView, use the full call screen.
+        val talking = stage == ScreenStage.CALL && !st.videoCallEnabled && dashboard.available
+        val onDashboard = stage == ScreenStage.STANDBY || talking
+        standbyContainer.visibility = if (onDashboard) View.VISIBLE else View.GONE
+        callContainer.visibility = if (stage == ScreenStage.CALL && !talking) View.VISIBLE else View.GONE
+        idleButtons.fade(!talking)
+        talkButtons.fade(talking)
         setupContainer.visibility = if (stage == ScreenStage.SETUP) View.VISIBLE else View.GONE
 
-        dashboard.setActive(resumed && stage == ScreenStage.STANDBY)
+        dashboard.setActive(resumed && onDashboard)
+        if (!talking) dashboard.setCaption(active = false)
         // The live H.264 decoder and local avatar clips share the hardware decoder.
         if (stage == ScreenStage.SETUP || (stage == ScreenStage.CALL && st.videoCallEnabled)) releaseClip()
         ensureStillBitmapLoaded(st.avatarAssets)
 
         when (stage) {
             ScreenStage.STANDBY -> renderStandby(st)
-            ScreenStage.CALL -> renderCall(st)
+            ScreenStage.CALL -> if (talking) renderTalk(st) else renderCall(st)
             ScreenStage.SETUP -> renderSetup(st)
         }
         if (settingsOverlay.visibility == View.VISIBLE) renderSettings(st)
@@ -954,6 +1001,37 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun callStatusText(st: EchoMuseUiState) = when (st.callPhase) {
+        CallPhase.CONNECTING -> "接続中"
+        CallPhase.WAKING_VM -> "起動しています（通常5〜15秒）"
+        CallPhase.LISTENING -> if (st.hangupSeconds > 0) "あと${st.hangupSeconds}秒で終了　話すと続きます" else "聞いています"
+        CallPhase.THINKING -> "考えています"
+        CallPhase.SPEAKING -> "${st.museName} が話しています"
+        CallPhase.IDLE -> ""
+    }
+
+    private fun renderTalk(st: EchoMuseUiState) {
+        val assets = st.avatarAssets
+        showClip(standbyAvatarVideo, when (st.callPhase) {
+            CallPhase.CONNECTING, CallPhase.WAKING_VM -> assets.wakingClip
+            CallPhase.THINKING -> assets.workingClip
+            else -> assets.idleClip
+        }, assets)
+        loadedStillBitmap?.let(standbyAvatarImage::setImageBitmap)
+        standbyAvatarImage.visibility = if (loadedStillBitmap != null) View.VISIBLE else View.GONE
+        standbyPrimaryTitle.visibility = View.GONE
+        standbyPrimaryCard.setOnClickListener(null)
+        standbyPrimaryCard.setOnLongClickListener(null)
+        talkBargeInBtn.visibility = if (st.callPhase == CallPhase.SPEAKING) View.VISIBLE else View.GONE
+        dashboard.setCaption(
+            active = true,
+            userText = st.captionUser,
+            museText = st.captionMuse,
+            speaking = st.callPhase == CallPhase.SPEAKING,
+            status = callStatusText(st),
+        )
+    }
+
     private fun renderCall(st: EchoMuseUiState) {
         callName.text = st.museName
         callMode.text = when {
@@ -963,14 +1041,7 @@ class MainActivity : Activity() {
         }
         val countdown = st.callPhase == CallPhase.LISTENING && st.hangupSeconds > 0
         callHeaderText.setTextColor(if (countdown) 0xFFFFD38A.toInt() else mint)
-        callHeaderText.text = when (st.callPhase) {
-            CallPhase.CONNECTING -> "接続中"
-            CallPhase.WAKING_VM -> "起動しています（通常5〜15秒）"
-            CallPhase.LISTENING -> if (countdown) "あと${st.hangupSeconds}秒で終了　話すと続きます" else "聞いています"
-            CallPhase.THINKING -> "考えています"
-            CallPhase.SPEAKING -> "${st.museName} が話しています"
-            CallPhase.IDLE -> ""
-        }
+        callHeaderText.text = callStatusText(st)
         // Keep the surface attached while waiting for the first live frame.
         val live = st.videoCallEnabled && st.liveVideoActive
         callLiveVideoView.visibility = when {

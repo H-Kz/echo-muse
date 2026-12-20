@@ -30,9 +30,21 @@ sealed class VoiceCallEvent {
     data class WorkingChanged(val working: Boolean) : VoiceCallEvent()
     data class TranscriptDelta(val responseId: String?, val text: String) : VoiceCallEvent()
     data class TranscriptDone(val responseId: String?, val text: String) : VoiceCallEvent()
+    /** Recognized user speech, for captions only. */
+    data class UserTranscript(val itemId: String?, val text: String, val final: Boolean) : VoiceCallEvent()
     data class AudioLevel(val micRms: Int, val speaking: Boolean) : VoiceCallEvent()
     data object PlaybackFlushed : VoiceCallEvent()
     data object InputSuppressed : VoiceCallEvent()
+}
+
+internal fun userTranscriptOf(event: JSONObject): VoiceCallEvent.UserTranscript? {
+    val final = when (event.optString("type", "")) {
+        "conversation.item.input_audio_transcription.delta" -> false
+        "conversation.item.input_audio_transcription.completed" -> true
+        else -> return null
+    }
+    val text = event.opt(if (final) "transcript" else "delta") as? String ?: return null
+    return VoiceCallEvent.UserTranscript(event.opt("item_id") as? String, text, final)
 }
 
 interface VoicePcmSource {
@@ -576,6 +588,8 @@ internal class RealtimeVoiceCall(
                     if (activeTurns.isEmpty()) updateWorkingLocked(false)
                 }
             }
+            "conversation.item.input_audio_transcription.delta",
+            "conversation.item.input_audio_transcription.completed" -> userTranscriptOf(event)?.let(onEvent)
             "response.output_audio_transcript.delta" -> {
                 val delta = event.optString("delta", "")
                 if (delta.isNotEmpty()) {

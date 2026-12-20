@@ -34,6 +34,7 @@ internal class DashboardView(context: Context) : FrameLayout(context) {
     private var loadedUrl = ""
     private var loadedStamp = ""
     private var state = ""
+    private var caption = ""
     private var pageReady = false
     private var connected = false
     private var loadedOffline = false
@@ -81,6 +82,22 @@ internal class DashboardView(context: Context) : FrameLayout(context) {
         if (loadedOffline && connected) checkForUpdate() else pushState()
     }
 
+    val available: Boolean get() = web != null
+
+    /** Shows the conversation on the page, or fades it out when [active] is false. */
+    fun setCaption(active: Boolean, userText: String = "", museText: String = "", speaking: Boolean = false, status: String = "") {
+        val next = JSONObject()
+            .put("userText", userText)
+            .put("museText", museText)
+            .put("speaking", speaking)
+            .put("active", active)
+            .put("status", status)
+            .toString()
+        if (next == caption) return
+        caption = next
+        pushCaption()
+    }
+
     fun setActive(value: Boolean) {
         if (active == value) return
         active = value
@@ -97,6 +114,16 @@ internal class DashboardView(context: Context) : FrameLayout(context) {
     private fun pushState() {
         if (!pageReady || state.isEmpty()) return
         web?.evaluateJavascript("if(typeof window.onEchoState==='function')window.onEchoState($state);", null)
+    }
+
+    private fun pushCaption() {
+        if (!pageReady || caption.isEmpty()) return
+        web?.evaluateJavascript("if(typeof window.onEchoCaption==='function')window.onEchoCaption($caption);", null)
+    }
+
+    // Pages may define their own captions; every other page gets the bundled panel.
+    private val captionScript by lazy {
+        context.assets.open("dashboard/caption.js").bufferedReader().use { it.readText() }
     }
 
     private fun currentUrl() = if (index.canRead()) "file://${index.absolutePath}" else ASSET_URL
@@ -161,6 +188,8 @@ internal class DashboardView(context: Context) : FrameLayout(context) {
                 if (v !== web) return
                 pageReady = true
                 pushState()
+                v.evaluateJavascript(captionScript, null)
+                pushCaption()
             }
 
             // Without this, a renderer killed for memory would take the voice service down too.
