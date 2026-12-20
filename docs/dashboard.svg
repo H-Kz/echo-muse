@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="480" viewBox="0 0 960 480">
+<defs>
+<linearGradient id="sky" x1="0" y1="0" x2="1" y2="1">
+<stop offset="0" stop-color="#0b1220"/><stop offset=".55" stop-color="#16283f"/><stop offset="1" stop-color="#2b4a6b"/>
+</linearGradient>
+<linearGradient id="scrim" x1="0" y1="0" x2="1" y2="0">
+<stop offset="0" stop-color="#050a14" stop-opacity=".72"/><stop offset=".5" stop-color="#050a14" stop-opacity=".4"/><stop offset="1" stop-color="#050a14" stop-opacity="0"/>
+</linearGradient>
+</defs>
+<rect width="960" height="480" fill="url(#sky)"/>
+<circle cx="820" cy="80" r="34" fill="#f4ead2" opacity=".9"/>
+<g fill="#ffd9a0" opacity=".85">
+<circle cx="610" cy="360" r="3"/><circle cx="660" cy="390" r="2.5"/><circle cx="710" cy="350" r="3"/>
+<circle cx="880" cy="380" r="3"/><circle cx="920" cy="340" r="2.5"/><circle cx="560" cy="400" r="2.5"/>
+</g>
+<path d="M520 480 L560 380 L600 480 Z M640 480 L690 360 L740 480 Z M840 480 L890 370 L940 480 Z" fill="#0a1626"/>
+<!-- character silhouette, right half -->
+<g>
+<path d="M742 118 q58 -34 92 14 q30 42 12 96 l18 150 q4 60 -34 84 l-120 0 q-34 -30 -24 -84 l16 -142 q-8 -84 40 -118z" fill="#dfe9f5"/>
+<path d="M700 250 q70 -30 140 0 l22 212 l-184 0z" fill="#33507a"/>
+<path d="M700 250 q70 34 140 0 l6 40 q-76 34 -152 0z" fill="#e8eef7"/>
+<circle cx="772" cy="168" r="46" fill="#f6e3d3"/>
+<path d="M726 168 q-4 -66 48 -68 q54 0 48 68 q-10 -38 -48 -40 q-38 2 -48 40z" fill="#c9d9ee"/>
+<path d="M820 120 q44 60 30 170 l-26 6 q6 -96 -22 -150z" fill="#c9d9ee"/>
+<circle cx="756" cy="172" r="4" fill="#33507a"/><circle cx="790" cy="172" r="4" fill="#33507a"/>
+<path d="M766 192 q8 6 16 0" stroke="#b0766a" stroke-width="3" fill="none" stroke-linecap="round"/>
+</g>
+<rect width="960" height="480" fill="url(#scrim)"/>
+<text x="28" y="118" font-family="sans-serif" font-size="96" font-weight="200" fill="#ffffff">04:22</text>
+<text x="32" y="158" font-family="sans-serif" font-size="26" fill="#ffffff" opacity=".92">Dec 21 (Mon)</text>
+<g font-family="sans-serif">
+<rect x="24" y="190" width="240" height="150" rx="16" fill="#081426" opacity=".55" stroke="#ffffff" stroke-opacity=".18"/>
+<text x="48" y="262" font-size="52" fill="#ffffff">2°C</text>
+<text x="48" y="302" font-size="22" fill="#ffffff" opacity=".85">Cloudy · H 4° / L 1°</text>
+<rect x="280" y="190" width="240" height="150" rx="16" fill="#081426" opacity=".55" stroke="#ffffff" stroke-opacity=".18"/>
+<text x="304" y="232" font-size="20" fill="#ffffff" opacity=".65">Today 18:30</text>
+<text x="304" y="266" font-size="26" fill="#ffffff">Schedule</text>
+<text x="304" y="306" font-size="20" fill="#ffffff" opacity=".65">+ more</text>
+</g>
+<circle cx="62" cy="420" r="34" fill="#e8eef7"/>
+<rect x="112" y="392" width="220" height="56" rx="28" fill="#9fe8d8"/>
+<text x="150" y="428" font-family="sans-serif" font-size="24" fill="#123">Tap to talk</text>
+</svg>
