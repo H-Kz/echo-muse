@@ -1,6 +1,10 @@
 # echo-muse
 
+[English README](README.en.md)
+
 Echo Show 5 を、Alexa の代わりに **Muse（Meta のパーソナルエージェント）が住む画面**にするためのアプリです。
+
+![ダッシュボードのイメージ](docs/dashboard.svg)
 
 「Hey Muse」と話しかけると、そのまま声で会話できます。話した内容と Muse の返事は画面に字幕で出ます。
 
