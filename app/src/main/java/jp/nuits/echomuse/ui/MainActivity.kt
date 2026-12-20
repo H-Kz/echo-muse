@@ -485,13 +485,18 @@ class MainActivity : Activity() {
     private val mint = 0xFF9AF4E3.toInt()
     private val ink = 0xFF072E36.toInt()
 
+    private fun notoSans(weight: Int) = Typeface.Builder(assets, "dashboard/fonts/NotoSansJP.ttf")
+        .setFontVariationSettings("'wght' $weight").build() ?: Typeface.DEFAULT
+    private val regularFont by lazy { notoSans(400) }
+    private val boldFont by lazy { notoSans(700) }
+
     private fun label(value: String, size: Int, bold: Boolean = false) = TextView(this).apply {
         text = value
         setTextSize(TypedValue.COMPLEX_UNIT_PX, size.toFloat())
         setTextColor(Color.WHITE)
         gravity = Gravity.CENTER
         includeFontPadding = false
-        if (bold) typeface = Typeface.DEFAULT_BOLD
+        typeface = if (bold) boldFont else regularFont
     }
 
     private fun TextView.icon(id: Int, size: Int, color: Int = Color.WHITE) {
@@ -679,6 +684,7 @@ class MainActivity : Activity() {
                 false
             }
             captionTextView = TextView(context).apply {
+                typeface = regularFont
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 24f)
                 setLineSpacing(dp(6).toFloat(), 1.15f)
                 setTextColor(0xFFFFFFFF.toInt())
@@ -689,7 +695,7 @@ class MainActivity : Activity() {
         jumpLatestBtn = TextView(context).apply {
             text = "↓ 最新へ"
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-            typeface = Typeface.DEFAULT_BOLD
+            typeface = boldFont
             setTextColor(0xFF0B0E14.toInt())
             gravity = Gravity.CENTER
             setPadding(dp(14), dp(8), dp(14), dp(8))

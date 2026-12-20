@@ -34,6 +34,11 @@ android {
         }
     }
 
+    // Fonts are memory-mapped from the APK instead of being copied to the heap.
+    androidResources {
+        noCompress += "ttf"
+    }
+
     testOptions {
         unitTests.isReturnDefaultValues = true
     }

@@ -145,7 +145,15 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ---
 
-## 5. Runtime Maven Dependencies (Fetched via Gradle)
+## 5. Noto Sans JP
+
+- **Source**: <https://github.com/google/fonts/tree/main/ofl/notosansjp> (Copyright 2014-2021 Adobe, with Reserved Font Name 'Source')
+- **Used in**: `app/src/main/assets/dashboard/fonts/NotoSansJP.ttf`
+- **License**: SIL Open Font License 1.1 (full text in `app/src/main/assets/dashboard/fonts/OFL.txt`)
+
+---
+
+## 6. Runtime Maven Dependencies (Fetched via Gradle)
 
 - **Kotlin Coroutines** (`org.jetbrains.kotlinx:kotlinx-coroutines-*`) — Apache License 2.0
 - **OkHttp** (`com.squareup.okhttp3:okhttp`) — Apache License 2.0
