@@ -55,6 +55,26 @@ pwsh scripts/set-sdk-token.ps1 mgst_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx 
 - LineageOS 導入時に `/system/vendor/build.prop` へ `ro.boot.wificountrycode=JP` を設定し、`Wifi Country Code = JP` で動作させています。
 - 5GHz 帯の屋外・親機制限を避けるため、端末の Wi-Fi テザリング（SoftAP）機能は使用しないでください。
 
+## このフォークでの変更と Muse 側の運用
+
+このフォークでは、待機画面を外部 HTML のダッシュボードに置き換えています。APK を再ビルドしなくても、Muse（パーソナルエージェント）側から画面の中身を自由に更新できるようにするためです。
+
+### アプリ側の変更
+
+- 待機画面は WebView シェルになり、`/sdcard/echo-muse/dashboard/index.html` を表示します。ファイルが更新されると自動で再読み込みします
+- ペアリング済みデバイスコマンド `dashboard.html.get` / `dashboard.html.update` で、Muse がデバイス内の HTML を直接読み取り・置換できます（adb push 不要）
+- 会話中もダッシュボード（壁紙）が残り、左半分に字幕を表示します。アプリは `window.onEchoCaption({userText, museText, speaking, active, status})` を呼び、HTML が未定義の場合は標準の字幕パネルを表示します
+- ダッシュボードのテンプレートは `dashboard/index.html` にあります（時計・天気・予定・壁紙）。実際の予定や壁紙 URL は含みません
+
+### Muse 側でやっていること
+
+- **壁紙の画像生成**: その日の天気・季節に合わせたキャラクターイラストを Muse が生成し、ダッシュボードの壁紙として反映します。画像はデバイス側にキャッシュされるため、配布用リンクを削除しても表示は残ります。生成画像そのものはリポジトリーに含めません
+- **予定の自動同期（定期実行）**: Muse の定期実行が1時間ごとにカレンダーを確認し、今日・明日の予定が変わったときだけダッシュボード HTML の埋め込み予定を更新します。実際の予定はリポジトリーに含めません
+- **ダッシュボードの直接更新**: レイアウトやフォントの調整は、Muse が `dashboard.html.get` で現在の HTML を読み、書き換えて `dashboard.html.update` で反映します
+- **メモ表示**: `display.card` で待機画面に短いメモをピン留めできます
+
+天気はダッシュボード HTML が Open-Meteo から直接取得します（地点は東京23区に固定）。カレンダー URL やトークンなどの秘密情報は、デバイス内と Muse 側だけに置き、リポジトリーには含めません。
+
 ## ライセンス
 
 本リポジトリーのコードは [MIT License](LICENSE) の下で公開されています。同梱のネイティブライブラリおよびプロトコル適合テストベクターに含まれるサードパーティ製オープンソースソフトウェアの著作権表示・ライセンス条件については [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) を参照してください。
