@@ -57,10 +57,12 @@ internal class DashboardView(context: Context) : FrameLayout(context) {
         Log.i(TAG, "Loading dashboard (external=${url != ASSET_URL})")
         pageReady = false
         loadedOffline = !connected
-        val sameUrl = url == loadedUrl
         loadedUrl = url
         loadedStamp = stamp
-        if (sameUrl) web.reload() else web.loadUrl(url)
+        // The old page fades out first, and onPageFinished fades the new one in.
+        web.animate().alpha(0f).setDuration(if (web.url == null) 0L else FADE_MS).withEndAction {
+            if (web.url == url) web.reload() else web.loadUrl(url)
+        }.start()
     }
 
     /** Reloads even if the new file has the same size and time. onPageFinished resends the state. */
@@ -156,6 +158,7 @@ internal class DashboardView(context: Context) : FrameLayout(context) {
     private fun attachWeb() {
         val view = WebView(context)
         view.setBackgroundColor(BACKDROP)
+        view.alpha = 0f
         view.isFocusable = false
         view.isVerticalScrollBarEnabled = false
         view.isHorizontalScrollBarEnabled = false
@@ -190,6 +193,7 @@ internal class DashboardView(context: Context) : FrameLayout(context) {
                 pushState()
                 v.evaluateJavascript(captionScript, null)
                 pushCaption()
+                v.animate().alpha(1f).setDuration(FADE_MS).withEndAction(null).start()
             }
 
             // Without this, a renderer killed for memory would take the voice service down too.

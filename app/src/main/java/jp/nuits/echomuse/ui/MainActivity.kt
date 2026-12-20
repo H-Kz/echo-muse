@@ -75,6 +75,9 @@ import jp.nuits.echomuse.wakeword.WakeSensitivity
 import kotlin.math.PI
 import kotlin.math.sin
 
+/** Every screen change takes this long. */
+internal const val FADE_MS = 600L
+
 class PerimeterFrameView(context: android.content.Context) : View(context) {
     enum class SignalMode {
         OFF,
@@ -110,7 +113,50 @@ class PerimeterFrameView(context: android.content.Context) : View(context) {
         invalidate()
     }
 
+    private var shown = false
+    private var fromColor = 0
+    private var shownColor = 0
+    private var colorStartMs = 0L
+
     fun setSignal(newMode: SignalMode, nightDim: Boolean) {
+        val show = newMode != SignalMode.OFF
+        if (show != shown) {
+            shown = show
+            animate().cancel()
+            if (show) {
+                if (mode == SignalMode.OFF) {
+                    alpha = 0f
+                    shownColor = 0
+                }
+                animate().alpha(1f).setDuration(FADE_MS).withEndAction(null).start()
+            } else {
+                // Keep drawing the last state until the light has faded out.
+                animate().alpha(0f).setDuration(FADE_MS).withEndAction { applySignal(SignalMode.OFF, nightDim) }.start()
+            }
+        }
+        if (show) applySignal(newMode, nightDim)
+    }
+
+    /** The colour for this frame while one state blends into the next. */
+    private fun blended(target: Int, now: Long): Int {
+        if (shownColor == 0) {
+            shownColor = target
+            fromColor = target
+        } else if (shownColor != target) {
+            fromColor = blendAt(now)
+            shownColor = target
+            colorStartMs = now
+        }
+        if (now - colorStartMs < FADE_MS) postInvalidateDelayed(16L)
+        return blendAt(now)
+    }
+
+    private fun blendAt(now: Long): Int {
+        val t = ((now - colorStartMs) / FADE_MS.toFloat()).coerceIn(0f, 1f)
+        return android.animation.ArgbEvaluator().evaluate(t, fromColor, shownColor) as Int
+    }
+
+    private fun applySignal(newMode: SignalMode, nightDim: Boolean) {
         val changed = mode != newMode || dimFactor != (if (nightDim) 0.55f else 1f)
         mode = newMode
         dimFactor = if (nightDim) 0.55f else 1f
@@ -129,7 +175,7 @@ class PerimeterFrameView(context: android.content.Context) : View(context) {
         val half = strokeWidthPx / 2f
         rect.set(half, half, width - half, height - half)
 
-        val baseColor = when (mode) {
+        val stateColor = when (mode) {
             SignalMode.OFF -> return
             SignalMode.CONNECTING -> 0xFF38BDF8.toInt() // Sky Blue
             SignalMode.LISTENING -> 0xFF00D4FF.toInt() // Bright Cyan
@@ -138,12 +184,13 @@ class PerimeterFrameView(context: android.content.Context) : View(context) {
             SignalMode.WARNING -> 0xFFF59E0B.toInt() // Amber
             SignalMode.ERROR -> 0xFFEF4444.toInt() // Coral Red
         }
+        val countingDown = countdownEnd != 0L && mode == SignalMode.LISTENING
+        val baseColor = blended(if (countingDown) 0xFFFFD38A.toInt() else stateColor, now)
 
         if (dimFactor < 1f) {
             // Night mode: one steady, dim light per state. No pulse, sweep or shrinking line.
-            val color = if (countdownEnd != 0L && mode == SignalMode.LISTENING) 0xFFFFD38A.toInt() else baseColor
             strokePaint.strokeWidth = strokeWidthPx
-            strokePaint.color = (color and 0x00FFFFFF) or (nightAlpha shl 24)
+            strokePaint.color = (baseColor and 0x00FFFFFF) or (nightAlpha shl 24)
             canvas.drawRoundRect(rect, dp(10f), dp(10f), strokePaint)
             return
         }
@@ -157,7 +204,7 @@ class PerimeterFrameView(context: android.content.Context) : View(context) {
         val alpha = (255 * pulse).toInt().coerceIn(40, 255)
         strokePaint.strokeWidth = strokeWidthPx
         strokePaint.color = (baseColor and 0x00FFFFFF) or (alpha shl 24)
-        if (countdownEnd != 0L && mode == SignalMode.LISTENING) {
+        if (countingDown) {
             val fraction = ((countdownEnd - android.os.SystemClock.uptimeMillis()) / 5000f).coerceIn(0f, 1f)
             border.rewind()
             border.addRoundRect(rect, dp(10f), dp(10f), Path.Direction.CW)
@@ -166,7 +213,7 @@ class PerimeterFrameView(context: android.content.Context) : View(context) {
             measure.getSegment(0f, measure.length * fraction, remainingBorder, true)
             strokePaint.color = 0x40FFD38A
             canvas.drawPath(border, strokePaint)
-            strokePaint.color = 0xFFFFD38A.toInt()
+            strokePaint.color = baseColor
             canvas.drawPath(remainingBorder, strokePaint)
             if (fraction > 0f) postInvalidateDelayed(33L)
             return
@@ -330,7 +377,6 @@ class MainActivity : Activity() {
     private var lastRenderedTranscript = ""
 
     companion object {
-        private const val FADE_MS = 350L
         private const val NIGHT_BRIGHTNESS = 0.02f
         private const val NIGHT_FADE_MS = 3_000L
         private const val DASHBOARD_CHECK_MS = 60_000L
@@ -437,7 +483,7 @@ class MainActivity : Activity() {
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
         if (::settingsOverlay.isInitialized && settingsOverlay.visibility == View.VISIBLE) {
-            settingsOverlay.visibility = View.GONE
+            settingsOverlay.fade(false)
             return
         }
         val st = EchoMuseRuntime.state.value
@@ -621,7 +667,7 @@ class MainActivity : Activity() {
         idleButtons.place(standbyNightBtn, 376, 410, 54, 54)
         gearBtn = roundButton(R.drawable.ic_gear, "設定") {
             renderSettings(EchoMuseRuntime.state.value)
-            settingsOverlay.visibility = View.VISIBLE
+            settingsOverlay.fade(true)
         }
         idleButtons.place(gearBtn, 438, 410, 54, 54)
         micState = label("", 1).apply { setPadding(10, 0, 0, 0) }
@@ -730,14 +776,19 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun View.fade(show: Boolean) {
+    private fun View.fade(show: Boolean, to: Float = 1f) {
         if (tag == show) return
+        if (tag == null && !show) {
+            tag = false
+            visibility = View.GONE
+            return
+        }
         tag = show
         animate().cancel()
         if (show) {
             if (visibility != View.VISIBLE) alpha = 0f
             visibility = View.VISIBLE
-            animate().alpha(1f).setDuration(FADE_MS).withEndAction(null).start()
+            animate().alpha(to).setDuration(FADE_MS).withEndAction(null).start()
         } else {
             animate().alpha(0f).setDuration(FADE_MS).withEndAction { visibility = View.GONE }.start()
         }
@@ -902,7 +953,7 @@ class MainActivity : Activity() {
         visibility = View.GONE
         isClickable = true
         place(label("設定", 30, true), 40, 28, 62, 54)
-        place(roundButton(R.drawable.ic_close, "閉じる") { overlay.visibility = View.GONE }, 866, 28, 54, 54)
+        place(roundButton(R.drawable.ic_close, "閉じる") { overlay.fade(false) }, 866, 28, 54, 54)
         fun row(title: String, y: Int): LinearLayout {
             val line = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
             line.addView(label(title, 22).apply { gravity = Gravity.CENTER_VERTICAL }, LinearLayout.LayoutParams(0, 70, 1f))
@@ -942,14 +993,14 @@ class MainActivity : Activity() {
         pairStatus = label("", 17).apply { setTextColor(0xFFB4C1DF.toInt()) }
         pairing.addView(pairStatus)
         pairing.option("再ペアリング") {
-            overlay.visibility = View.GONE
+            overlay.fade(false)
             EchoMuseRuntime.openSetupStep(2)
         }
         val token = row("SDKトークン", 378)
         tokenStatus = label("", 17).apply { setTextColor(0xFFB4C1DF.toInt()) }
         token.addView(tokenStatus)
         token.option("変更") {
-            overlay.visibility = View.GONE
+            overlay.fade(false)
             showTokenInputDialog()
         }
     }
@@ -1025,7 +1076,7 @@ class MainActivity : Activity() {
             applyImmersiveFullscreen()
             if (stage == ScreenStage.CALL) {
                 // Always dismiss settings overlay when a call starts so the Hang-up button is never covered.
-                settingsOverlay.visibility = View.GONE
+                settingsOverlay.fade(false)
                 userScrolledUp = false
                 jumpLatestBtn.visibility = View.GONE
                 lastLiveVideoW = 0
@@ -1064,11 +1115,11 @@ class MainActivity : Activity() {
         // Voice calls run over the dashboard. Video calls, and a missing WebView, use the full call screen.
         val talking = stage == ScreenStage.CALL && !st.videoCallEnabled && dashboard.available
         val onDashboard = stage == ScreenStage.STANDBY || talking
-        standbyContainer.visibility = if (onDashboard) View.VISIBLE else View.GONE
-        callContainer.visibility = if (stage == ScreenStage.CALL && !talking) View.VISIBLE else View.GONE
+        standbyContainer.fade(onDashboard)
+        callContainer.fade(stage == ScreenStage.CALL && !talking)
         idleButtons.fade(!talking)
         talkButtons.fade(talking)
-        setupContainer.visibility = if (stage == ScreenStage.SETUP) View.VISIBLE else View.GONE
+        setupContainer.fade(stage == ScreenStage.SETUP)
 
         dashboard.setActive(resumed && onDashboard)
         if (!talking) dashboard.setCaption(active = false)
@@ -1115,7 +1166,7 @@ class MainActivity : Activity() {
         }
         dashboard.setState(st.pinnedNotice, st.nightDimEnabled, st.linkConnected)
         val hasAvatar = st.errorSeverity == ErrorSeverity.NONE && st.avatarAssets.hasAnyMedia
-        standbyPrimaryTitle.visibility = if (hasAvatar) View.GONE else View.VISIBLE
+        standbyPrimaryTitle.fade(!hasAvatar)
         if (hasAvatar) {
             if (loadedStillBitmap != null) {
                 standbyAvatarImage.setImageBitmap(loadedStillBitmap)
@@ -1169,10 +1220,10 @@ class MainActivity : Activity() {
         }, assets)
         loadedStillBitmap?.let(standbyAvatarImage::setImageBitmap)
         standbyAvatarImage.visibility = if (loadedStillBitmap != null) View.VISIBLE else View.GONE
-        standbyPrimaryTitle.visibility = View.GONE
+        standbyPrimaryTitle.fade(false)
         standbyPrimaryCard.setOnClickListener(null)
         standbyPrimaryCard.setOnLongClickListener(null)
-        talkBargeInBtn.visibility = if (st.callPhase == CallPhase.SPEAKING) View.VISIBLE else View.GONE
+        talkBargeInBtn.fade(st.callPhase == CallPhase.SPEAKING, to = 1f - 0.6f * nightFraction)
         dashboard.setCaption(
             active = true,
             userText = st.captionUser,

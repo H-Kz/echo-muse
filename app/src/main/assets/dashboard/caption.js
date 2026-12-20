@@ -11,7 +11,7 @@
       padding:calc(var(--safe-top, 3.4vh) + .6vh) 2vw var(--safe-bottom, 29vh) calc(var(--safe-left, 1.7vw) + 1.3vw); display:flex; flex-direction:column; gap:1.6vh; box-sizing:border-box;
       color:#fff; font-family:"Noto Sans JP",sans-serif; pointer-events:none;
       background:linear-gradient(90deg, rgba(5,10,20,.66) 0%, rgba(5,10,20,.5) 70%, rgba(5,10,20,0) 100%);
-      opacity:0; transition:opacity .45s ease; }
+      opacity:0; transition:opacity .6s ease; }
     #echo-caption.solid { background:#0b1220; }
     #echo-caption .status { flex:none; font-size:3.4vh; line-height:1.4; font-weight:500; color:#9af4e3; min-height:1.4em; }
     #echo-caption .turn { display:flex; flex-direction:column; min-height:0; }
@@ -27,8 +27,9 @@
     #echo-caption .muse .words { font-size:5.2vh; max-height:7.25em; font-weight:500; }
     body.night #echo-caption { filter:brightness(.6); }
     /* Night mode fades in, so the screen never flashes. */
-    #bg, #scrim { transition:filter 3s linear; }
-    #wrap { transition:opacity .45s ease, filter 3s linear; }
+    #scrim { transition:filter 3s linear; }
+    #bg { transition:filter 3s linear, background-image 1.5s ease; }
+    #wrap { transition:opacity .6s ease, filter 3s linear; }
     body.echo-talking #wrap { opacity:0; }
     body.echo-talking #echo-caption { opacity:1; }`;
   document.head.appendChild(style);
