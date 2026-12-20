@@ -39,8 +39,8 @@
   .ico { width:1.15em; height:1.15em; flex:none; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
   .ico.hi { color:#ff9d8a; } .ico.lo { color:#8ecbff; } .ico.rain { color:#9af4e3; } .ico.dry { color:#b8c4d6; }
   .card h2 .ico { font-size:4.2vh; }
-  #events { list-style:none; flex:1; min-height:0; display:flex; flex-direction:column; justify-content:space-evenly; }
-  #events li { display:flex; flex-direction:column; flex:1; justify-content:center; min-height:0; font-size:4.6vh; line-height:1.25; }
+  #events { list-style:none; flex:1; min-height:0; display:flex; flex-direction:column; justify-content:flex-start; }
+  #events li { display:flex; flex-direction:column; flex:none; padding:0 0 .1vh; font-size:4.6vh; line-height:1.25; }
   /* Lines make each event read as its own row. */
   #events li { border-top:1px solid rgba(255,255,255,.24); }
   #events .t { opacity:.85; font-size:3.5vh; line-height:1.2; font-variant-numeric:tabular-nums; }
@@ -48,9 +48,9 @@
   #weather-temp.long { font-size:12vh; }
   #weather-sub .item:last-child { flex-basis:100%; }
   /* One or two events have room for larger text. */
-  #events li:first-child:nth-last-child(2), #events li:first-child:nth-last-child(2) + li { font-size:5.6vh; }
+  #events li:first-child:nth-last-child(2), #events li:first-child:nth-last-child(2) + li { font-size:5.6vh; padding:.8vh 0 1.2vh; }
   #events li:first-child:nth-last-child(2) .t, #events li:first-child:nth-last-child(2) + li .t { font-size:4.3vh; }
-  #events li:only-child { font-size:6.6vh; }
+  #events li:only-child { font-size:6.6vh; padding-top:1vh; }
   #events li:only-child .t { font-size:4.8vh; }
   #events li:only-child .title { white-space:normal; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; }
   #events li.empty { opacity:.7; font-size:5vh; }
@@ -87,7 +87,7 @@
 const CFG = window.DASH_CONFIG || {};
 const LAT = 35.69, LON = 139.70;
 // Template: copy to /sdcard/echo-muse/dashboard/index.html. Keep real events and wallpaper links out of Git.
-// Example: { day: "今日", time: "10:00", title: "予定の例" }
+// Example: { day: "今日", time: "10:00", title: "予定の例" }. List the next events in order, however far away: day: "1/15(金)".
 const EMBEDDED_EVENTS = [];
 const MAX_EVENTS = 3; // As many as the card can show in full.
 // Uses wallpaperUrl from config.js when set, otherwise wallpaper.webp in this folder.
