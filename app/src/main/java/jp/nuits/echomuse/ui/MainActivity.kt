@@ -564,11 +564,11 @@ class MainActivity : Activity() {
         micState = label("", 1).apply { setPadding(10, 0, 0, 0) }
         idleButtons.place(micState, 482, 422, 46, 54)
         // Connection errors, and the Muse name while no avatar is available.
-        standbyPrimaryTitle = label("", 18, true).apply {
+        standbyPrimaryTitle = label("", 15, true).apply {
             background = roundedBg(0xD911172E.toInt(), 18f)
             setPadding(16, 0, 16, 0)
         }
-        panel.place(standbyPrimaryTitle, 126, 352, 354, 56)
+        panel.place(standbyPrimaryTitle, 126, 356, 480, 66)
     }
 
     // Shown in place of the standby buttons while a voice call runs over the dashboard.
