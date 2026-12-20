@@ -1,6 +1,7 @@
 package jp.nuits.echomuse.ui
 
 import android.Manifest
+import android.animation.ValueAnimator
 import jp.nuits.echomuse.R
 import android.app.Activity
 import android.app.AlertDialog
@@ -20,6 +21,10 @@ import android.graphics.RectF
 import android.graphics.SurfaceTexture
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import android.media.MediaPlayer
 import android.os.Build
 import android.os.Bundle
@@ -27,6 +32,7 @@ import android.provider.Settings
 import android.text.Editable
 import android.text.InputType
 import android.text.TextWatcher
+import android.util.Log
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.MotionEvent
@@ -63,6 +69,7 @@ import jp.nuits.echomuse.service.EchoMuseRuntime
 import jp.nuits.echomuse.service.EchoMuseService
 import jp.nuits.echomuse.service.EchoMuseUiState
 import jp.nuits.echomuse.service.ErrorSeverity
+import jp.nuits.echomuse.service.RoomLight
 import jp.nuits.echomuse.service.ScreenStage
 import jp.nuits.echomuse.wakeword.WakeSensitivity
 import kotlin.math.PI
@@ -258,6 +265,9 @@ class MainActivity : Activity() {
     private lateinit var idleButtons: FrameLayout
     private lateinit var talkButtons: FrameLayout
     private lateinit var talkBargeInBtn: TextView
+    private lateinit var talkEndBtn: TextView
+    private lateinit var gearBtn: TextView
+    private lateinit var avatarShade: View
     private lateinit var standbyNightBtn: TextView
     private lateinit var standbyPrimaryCard: FrameLayout
     private lateinit var standbyAvatarImage: ImageView
@@ -311,6 +321,7 @@ class MainActivity : Activity() {
 
     companion object {
         private const val FADE_MS = 350L
+        private const val NIGHT_BRIGHTNESS = 0.02f
         private const val DASHBOARD_CHECK_MS = 60_000L
         private val CONTROL_SHIFTS = listOf(4f to -3f, -3f to 4f, 3f to 3f, -4f to -4f)
         private const val REQ_PERMISSIONS = 2001
@@ -361,9 +372,38 @@ class MainActivity : Activity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
 
+    // Night mode follows the room. The button still works, and holds until the room changes again.
+    private val roomLight by lazy { RoomLight(dark = EchoMuseRuntime.state.value.nightDimEnabled) }
+    private var roomLightJob: Job? = null
+    private val lightListener = object : SensorEventListener {
+        override fun onSensorChanged(event: SensorEvent) {
+            val lux = event.values[0]
+            val waitMs = roomLight.delayFor(lux)
+            if (waitMs == null) {
+                roomLightJob?.cancel()
+                roomLightJob = null
+            } else if (roomLightJob == null) {
+                // The sensor reports changes only, so a steady level needs its own timer.
+                roomLightJob = uiScope.launch {
+                    delay(waitMs)
+                    roomLightJob = null
+                    roomLight.dark = !roomLight.dark
+                    Log.i("EchoMuse", "Room is ${if (roomLight.dark) "dark" else "bright"}; night mode follows")
+                    EchoMuseRuntime.setNightDim(roomLight.dark)
+                }
+            }
+        }
+
+        override fun onAccuracyChanged(sensor: Sensor, accuracy: Int) = Unit
+    }
+
     override fun onResume() {
         super.onResume()
         resumed = true
+        val sensors = getSystemService(SensorManager::class.java)
+        sensors.getDefaultSensor(Sensor.TYPE_LIGHT)?.let {
+            sensors.registerListener(lightListener, it, SensorManager.SENSOR_DELAY_NORMAL)
+        }
         dashboard.checkForUpdate()
         renderState(EchoMuseRuntime.state.value)
         applyImmersiveFullscreen()
@@ -409,6 +449,9 @@ class MainActivity : Activity() {
 
     override fun onPause() {
         resumed = false
+        getSystemService(SensorManager::class.java).unregisterListener(lightListener)
+        roomLightJob?.cancel()
+        roomLightJob = null
         super.onPause()
         dashboard.setActive(false)
         releaseClip()
@@ -419,6 +462,7 @@ class MainActivity : Activity() {
         EchoMuseRuntime.attachVideoSurface(null)
         callLiveSurface?.release()
         callLiveSurface = null
+        brightnessAnimator?.cancel()
         clockJob?.cancel()
         dashboard.destroy()
         uiScope.cancel()
@@ -540,6 +584,7 @@ class MainActivity : Activity() {
         }
         // The dashboard pages keep --safe-bottom (26vh) clear for this row. Keep both in step.
         panel.place(standbyPrimaryCard, 4, 364, 112, 112)
+        avatarShade = View(context).apply { setBackgroundColor(0xDD000000.toInt()); visibility = View.GONE }
         idleButtons = FrameLayout(context)
         panel.addView(idleButtons, MATCH_PARENT, MATCH_PARENT)
         talkButtons = buildTalkButtons()
@@ -548,6 +593,7 @@ class MainActivity : Activity() {
         standbyPrimaryCard.place(standbyAvatarImage, 5, 9, 102, 102)
         standbyAvatarVideo = avatarVideo()
         standbyPrimaryCard.place(standbyAvatarVideo, 5, 9, 102, 102)
+        standbyPrimaryCard.addView(avatarShade, MATCH_PARENT, MATCH_PARENT)
         talk = label("", 20, true).apply {
             setSingleLine()
             setTextColor(ink)
@@ -556,11 +602,11 @@ class MainActivity : Activity() {
         idleButtons.place(talk, 126, 424, 230, 52)
         standbyNightBtn = roundButton(R.drawable.ic_moon, "夜間モード") { EchoMuseRuntime.toggleNightDim() }
         idleButtons.place(standbyNightBtn, 364, 422, 54, 54)
-        val gear = roundButton(R.drawable.ic_gear, "設定") {
+        gearBtn = roundButton(R.drawable.ic_gear, "設定") {
             renderSettings(EchoMuseRuntime.state.value)
             settingsOverlay.visibility = View.VISIBLE
         }
-        idleButtons.place(gear, 426, 422, 54, 54)
+        idleButtons.place(gearBtn, 426, 422, 54, 54)
         micState = label("", 1).apply { setPadding(10, 0, 0, 0) }
         idleButtons.place(micState, 482, 422, 46, 54)
         // Connection errors, and the Muse name while no avatar is available.
@@ -574,13 +620,14 @@ class MainActivity : Activity() {
     // Shown in place of the standby buttons while a voice call runs over the dashboard.
     private fun buildTalkButtons() = FrameLayout(this).apply {
         visibility = View.GONE
-        place(label("終了", 20, true).apply {
+        talkEndBtn = label("終了", 20, true).apply {
             background = roundedBg(0xFFFA686D.toInt(), 26f)
             setTextColor(0xFF240D14.toInt())
             icon(R.drawable.ic_phone, 24, 0xFF240D14.toInt())
             setPadding(28, 0, 28, 0)
             setOnClickListener { EchoMuseRuntime.hangupCall() }
-        }, 126, 414, 140, 52)
+        }
+        place(talkEndBtn, 126, 414, 140, 52)
         talkBargeInBtn = label("割り込む", 20, true).apply {
             setTextColor(ink)
             background = roundedBg(mint, 26f)
@@ -589,6 +636,30 @@ class MainActivity : Activity() {
             }
         }
         place(talkBargeInBtn, 278, 414, 140, 52)
+    }
+
+    private var brightnessAnimator: ValueAnimator? = null
+
+    /** Changes the backlight over a few seconds, because a sudden flash hurts in a dark room. */
+    private fun fadeBrightness(night: Boolean, instant: Boolean) {
+        brightnessAnimator?.cancel()
+        fun apply(value: Float) {
+            window.attributes = window.attributes.apply { screenBrightness = value }
+        }
+        val end = if (night) NIGHT_BRIGHTNESS else WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+        if (instant) return apply(end)
+        val system = Settings.System.getInt(contentResolver, Settings.System.SCREEN_BRIGHTNESS, 128) / 255f
+        val from = window.attributes.screenBrightness.takeIf { it >= 0f } ?: system
+        brightnessAnimator = ValueAnimator.ofFloat(from, if (night) NIGHT_BRIGHTNESS else system).apply {
+            duration = if (night) 1_500L else 4_000L
+            // Slow at the dark end, where the eye notices small steps most.
+            interpolator = if (night) android.view.animation.DecelerateInterpolator(2f) else android.view.animation.AccelerateInterpolator(2f)
+            addUpdateListener {
+                apply(it.animatedValue as Float)
+                if (it.animatedFraction == 1f) apply(end)
+            }
+            start()
+        }
     }
 
     private fun View.fade(show: Boolean) {
@@ -893,13 +964,15 @@ class MainActivity : Activity() {
                 lastLiveVideoH = 0
             }
         }
-        val applyLowBrightness = st.nightDimEnabled && stage != ScreenStage.CALL
-        dimScrimView.visibility = if (applyLowBrightness) View.VISIBLE else View.GONE
-        if (lastAppliedDimBrightness != applyLowBrightness) {
-            lastAppliedDimBrightness = applyLowBrightness
-            val lp = window.attributes
-            lp.screenBrightness = if (applyLowBrightness) 0.02f else WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
-            window.attributes = lp
+        val night = st.nightDimEnabled
+        // Captions stay readable without the scrim. The backlight stays low in calls too.
+        dimScrimView.visibility = if (night && stage != ScreenStage.CALL) View.VISIBLE else View.GONE
+        avatarShade.visibility = if (night) View.VISIBLE else View.GONE
+        val controlAlpha = if (night) 0.4f else 1f
+        listOf(standbyNightBtn, gearBtn, micState, talkEndBtn, talkBargeInBtn).forEach { it.alpha = controlAlpha }
+        if (lastAppliedDimBrightness != night) {
+            fadeBrightness(night, instant = lastAppliedDimBrightness == null)
+            lastAppliedDimBrightness = night
         }
 
         // Perimeter frame signal
@@ -913,7 +986,7 @@ class MainActivity : Activity() {
             st.errorSeverity == ErrorSeverity.NETWORK_WARNING -> PerimeterFrameView.SignalMode.WARNING
             else -> PerimeterFrameView.SignalMode.OFF
         }
-        perimeterView.setSignal(sig, applyLowBrightness)
+        perimeterView.setSignal(sig, night)
         perimeterView.setCountdown(if (sig == PerimeterFrameView.SignalMode.LISTENING) st.hangupSeconds else 0)
 
         // Voice calls run over the dashboard. Video calls, and a missing WebView, use the full call screen.
@@ -949,14 +1022,17 @@ class MainActivity : Activity() {
             ErrorSeverity.NETWORK_WARNING -> "再接続"
             else -> if (blocked) "本体ボタンでマイクON" else "タップして話す"
         }
-        if (talk.text != action) {
+        val night = st.nightDimEnabled
+        if (talk.text != action || talk.tag != night) {
             talk.text = action
+            talk.tag = night
+            val talkText = if (night) 0xFF7F8CA3.toInt() else ink
             val inset = if (blocked || st.errorSeverity != ErrorSeverity.NONE) 0 else 14
             talk.setPadding(inset, 0, inset, 0)
-            talk.background = roundedBg(if (blocked) 0xB311172E.toInt() else mint, 26f)
-            talk.setTextColor(if (blocked) Color.WHITE else ink)
+            talk.background = roundedBg(if (blocked) 0xB311172E.toInt() else if (night) 0xFF16202E.toInt() else mint, 26f)
+            talk.setTextColor(if (night) talkText else if (blocked) Color.WHITE else ink)
             if (blocked || st.errorSeverity != ErrorSeverity.NONE) talk.setCompoundDrawables(null, null, null, null)
-            else talk.icon(R.drawable.ic_mic, 26, ink)
+            else talk.icon(R.drawable.ic_mic, 26, talkText)
         }
         if (micState.tag != muted) {
             micState.tag = muted

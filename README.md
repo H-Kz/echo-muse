@@ -68,6 +68,7 @@ pwsh scripts/set-sdk-token.ps1 mgst_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx 
 - 左下のアバターとボタンは、画面の下から約 26vh に重なります。テンプレートは CSS 変数 `--safe-top` / `--safe-right` / `--safe-bottom` / `--safe-left` で Safe Area を定義し、ウィジェットと標準の字幕パネルをその内側に収めます
 - アプリを更新しても、デバイス内の `index.html` は上書きしません。テンプレートの変更を使うには、`dashboard.html.update` などで反映します
 - テンプレートの壁紙は、同じフォルダーの `config.js` に `window.DASH_CONFIG = { wallpaperUrl: "..." };` があればその画像、なければ `wallpaper.webp` を使います。どちらも `.gitignore` の対象です
+- 照度センサーで部屋の暗さを判定し、夜間モードを自動で切り替えます（10 ルクス以下が 10 秒続くと夜間、30 ルクス以上が 3 秒続くと通常）。月のボタンで手動にした設定は、次に部屋の明るさが変わるまで優先されます。夜間はボタンとアバターも暗くし、会話中も低い明るさを保ちます。画面の明るさは数秒かけて変わります
 - 文字は、アプリに同梱した Noto Sans JP で表示します（オフラインでも同じ表示）。HTML からは `file:///android_asset/dashboard/fonts/NotoSansJP.ttf` を `@font-face` で読み込みます
 
 ### Muse 側でやっていること

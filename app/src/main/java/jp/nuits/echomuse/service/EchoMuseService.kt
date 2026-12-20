@@ -288,6 +288,7 @@ A bedside and desk smart display running Echo Muse on LineageOS 18.1 with a 960x
             if (appContext == null) {
                 appContext = ctx
                 store = GadgetStateStore(File(ctx.filesDir, "musegadget"))
+                _state.update { it.copy(nightDimEnabled = uiPrefs()?.getBoolean("night_dim", false) == true) }
             }
         }
         refreshStateFromDisk()
@@ -449,9 +450,15 @@ A bedside and desk smart display running Echo Muse on LineageOS 18.1 with a 960x
         restartAudioLoop()
     }
 
-    fun toggleNightDim() {
-        _state.update { it.copy(nightDimEnabled = !it.nightDimEnabled) }
+    // Saved, so that a restart in a dark room does not light up the screen.
+    fun setNightDim(enabled: Boolean) {
+        _state.update { it.copy(nightDimEnabled = enabled) }
+        uiPrefs()?.edit()?.putBoolean("night_dim", enabled)?.apply()
     }
+
+    fun toggleNightDim() = setNightDim(!_state.value.nightDimEnabled)
+
+    private fun uiPrefs() = appContext?.getSharedPreferences("ui", Context.MODE_PRIVATE)
 
     fun startBlePairing(timeoutSec: Int = 600) {
         val ctx = appContext ?: return
