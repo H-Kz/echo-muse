@@ -96,6 +96,7 @@ class PerimeterFrameView(context: android.content.Context) : View(context) {
     private val strokeWidthPx = dp(9f)
     private var mode: SignalMode = SignalMode.OFF
     private var dimFactor: Float = 1f
+    private val nightAlpha = 70
     private var countdownEnd = 0L
     private val border = Path()
     private val remainingBorder = Path()
@@ -138,13 +139,22 @@ class PerimeterFrameView(context: android.content.Context) : View(context) {
             SignalMode.ERROR -> 0xFFEF4444.toInt() // Coral Red
         }
 
+        if (dimFactor < 1f) {
+            // Night mode: one steady, dim light per state. No pulse, sweep or shrinking line.
+            val color = if (countdownEnd != 0L && mode == SignalMode.LISTENING) 0xFFFFD38A.toInt() else baseColor
+            strokePaint.strokeWidth = strokeWidthPx
+            strokePaint.color = (color and 0x00FFFFFF) or (nightAlpha shl 24)
+            canvas.drawRoundRect(rect, dp(10f), dp(10f), strokePaint)
+            return
+        }
+
         val pulse = when (mode) {
             SignalMode.CONNECTING -> (0.45 + 0.55 * (0.5 + 0.5 * sin(t * 2 * PI / 1.4))).toFloat()
             SignalMode.SPEAKING -> (0.65 + 0.35 * (0.5 + 0.5 * sin(t * 2 * PI / 0.9))).toFloat()
             SignalMode.THINKING -> 0.55f
             else -> 0.95f
         }
-        val alpha = (255 * pulse * dimFactor).toInt().coerceIn(40, 255)
+        val alpha = (255 * pulse).toInt().coerceIn(40, 255)
         strokePaint.strokeWidth = strokeWidthPx
         strokePaint.color = (baseColor and 0x00FFFFFF) or (alpha shl 24)
         if (countdownEnd != 0L && mode == SignalMode.LISTENING) {
@@ -168,7 +178,7 @@ class PerimeterFrameView(context: android.content.Context) : View(context) {
             val pos = if (cycle < 0.5f) cycle * 2f else (1f - cycle) * 2f
             val bandW = width * 0.28f
             val left = pos * (width - bandW)
-            sweepPaint.color = (0xFFC4B5FD.toInt() and 0x00FFFFFF) or ((240 * dimFactor).toInt() shl 24)
+            sweepPaint.color = (0xFFC4B5FD.toInt() and 0x00FFFFFF) or (240 shl 24)
             canvas.drawRoundRect(left, 0f, left + bandW, strokeWidthPx * 1.15f, dp(4f), dp(4f), sweepPaint)
         }
 
