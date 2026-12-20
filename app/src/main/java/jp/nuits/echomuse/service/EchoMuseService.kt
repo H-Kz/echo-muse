@@ -56,7 +56,10 @@ import jp.nuits.echomuse.protocol.GadgetStateStore
 import jp.nuits.echomuse.protocol.LinkOutcome
 import jp.nuits.echomuse.protocol.LinkSession
 import jp.nuits.echomuse.protocol.WakeGate
+import jp.nuits.echomuse.protocol.RecoveryBackoff
+import jp.nuits.echomuse.protocol.RecoveryStep
 import jp.nuits.echomuse.protocol.RotationGate
+import jp.nuits.echomuse.protocol.recoveryStep
 import jp.nuits.echomuse.protocol.MuseApi
 import jp.nuits.echomuse.protocol.MuseVmEntry
 import jp.nuits.echomuse.protocol.NoiseHeader
@@ -669,7 +672,43 @@ A bedside and desk smart display running Echo Muse on LineageOS 18.1 with a 960x
         }
     }
 
+    private val recoveryLock = Any()
+    private val recoveryBackoff = RecoveryBackoff()
+    private var recoveryJob: Job? = null
+
+    /** Reconnects by itself after a call, or the session prepared for the next call, could not connect. */
+    private fun scheduleRecovery() {
+        synchronized(recoveryLock) {
+            if (recoveryJob?.isActive == true) return
+            val waitMs = recoveryBackoff.next()
+            Log.i(TAG, "Voice link unavailable; checking again in ${waitMs / 1000}s")
+            recoveryJob = scope.launch {
+                delay(waitMs)
+                while (isCallActive) delay(1_000L)
+                val now = _state.value
+                val voiceReady = synchronized(prewarmLock) { prewarmedVoiceLink?.session?.isReadyAndOpen == true }
+                when (recoveryStep(now.isPaired, now.linkConnected, voiceReady)) {
+                    RecoveryStep.NONE -> Unit
+                    RecoveryStep.CLEAR_ERROR -> _state.update {
+                        if (it.errorSeverity == ErrorSeverity.NETWORK_WARNING && it.hasMicPermission) {
+                            it.copy(errorSeverity = ErrorSeverity.NONE, errorMessage = "")
+                        } else it
+                    }
+                    RecoveryStep.RESTART_LINK -> {
+                        Log.i(TAG, "Reconnecting to Muse automatically")
+                        restartLinkLoop(clearVmCache = true)
+                    }
+                }
+            }
+        }
+    }
+
     fun reconnectNow() {
+        synchronized(recoveryLock) {
+            recoveryJob?.cancel()
+            recoveryJob = null
+            recoveryBackoff.reset()
+        }
         _state.update { it.copy(errorSeverity = ErrorSeverity.NONE, errorMessage = "") }
         restartLinkLoop()
     }
@@ -940,7 +979,7 @@ A bedside and desk smart display running Echo Muse on LineageOS 18.1 with a 960x
                         if (isCallGenActive(callGen)) {
                             s.copy(
                                 errorSeverity = ErrorSeverity.NETWORK_WARNING,
-                                errorMessage = "Muse VMへの接続がタイムアウトしました。しばらくして再試行してください。",
+                                errorMessage = "Muse VMへの接続がタイムアウトしました。自動で再接続します。",
                             )
                         } else s
                     }
@@ -1234,6 +1273,7 @@ A bedside and desk smart display running Echo Muse on LineageOS 18.1 with a 960x
                             postHangupGuardUntilElapsedMs = SystemClock.elapsedRealtime() + POST_HANGUP_GUARD_MS,
                         )
                     }
+                    if (_state.value.errorSeverity == ErrorSeverity.NETWORK_WARNING) scheduleRecovery()
                     if (_state.value.isPaired && _state.value.linkConnected) {
                         ensurePrewarmedVoiceLink(delayMs = 500L)
                         triggerAvatarSync(delayMs = 1_500L)
@@ -1682,6 +1722,7 @@ A bedside and desk smart display running Echo Muse on LineageOS 18.1 with a 960x
                 runJob.start()
                 try {
                     candidate.waitTransportReady(20_000L)
+                    recoveryBackoff.reset()
                     Log.i(TAG, "Voice Noise session prewarmed in ${SystemClock.elapsedRealtime() - startedAt}ms (vm=${curTarget.vmId})")
                 } catch (e: CancellationException) {
                     synchronized(prewarmLock) {
@@ -1700,6 +1741,7 @@ A bedside and desk smart display running Echo Muse on LineageOS 18.1 with a 960x
                     }
                     stopDef.complete(Unit)
                     runJob.cancel()
+                    scheduleRecovery()
                 }
             }
         }
@@ -1886,6 +1928,7 @@ A bedside and desk smart display running Echo Muse on LineageOS 18.1 with a 960x
                 )
 
                 val outcome = runControlSession(ownerKey, session, stopDef)
+                Log.i(TAG, "Control link ended: $outcome at ${session.progress} after ${(SystemClock.elapsedRealtime() - sessionStartMs) / 1000}s")
                 if (!isActive) break
                 if (!st.pairingMatchesOwner(ownerKey)) continue
 

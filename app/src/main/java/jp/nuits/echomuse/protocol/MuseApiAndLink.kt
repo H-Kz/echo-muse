@@ -625,6 +625,11 @@ class LinkSession(
     var museName: String? = null
         private set
 
+    /** How far the connection got, for logs. Never holds addresses, ids or tokens. */
+    @Volatile
+    var progress: String = "websocket"
+        private set
+
     @Volatile
     private var transportActive: Boolean = false
 
@@ -748,9 +753,11 @@ class LinkSession(
                 return LinkOutcome.CLOSED
             } catch (e: CancellationException) {
                 throw e
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                progress = "websocket ${e.javaClass.simpleName}"
                 return LinkOutcome.CLOSED
             }
+            progress = if (httpCode == 101) "handshake" else "http $httpCode"
             if (httpCode == 401) return LinkOutcome.AUTH_REJECTED
             if (httpCode == 403) return LinkOutcome.FORBIDDEN
             if (httpCode in intArrayOf(502, 503, 504)) return LinkOutcome.UNREACHABLE
@@ -782,6 +789,7 @@ class LinkSession(
                 openControlStream()
             }
             transportActive = true
+            progress = "open"
             transportReady.complete(Unit)
 
             val outcomeDeferred = CompletableDeferred<LinkOutcome>()

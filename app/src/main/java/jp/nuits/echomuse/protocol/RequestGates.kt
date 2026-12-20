@@ -22,6 +22,28 @@ internal class RotationGate(private val now: () -> Long) {
     }
 }
 
+/** Delays between automatic reconnects: doubles after each failure, and starts over after a success. */
+internal class RecoveryBackoff(private val firstMs: Long = 5_000L, private val maxMs: Long = 300_000L) {
+    private var nextMs = firstMs
+
+    @Synchronized
+    fun next(): Long = nextMs.also { nextMs = (nextMs * 2).coerceAtMost(maxMs) }
+
+    @Synchronized
+    fun reset() {
+        nextMs = firstMs
+    }
+}
+
+internal enum class RecoveryStep { NONE, CLEAR_ERROR, RESTART_LINK }
+
+/** While the control link is down its own loop already retries, with the limits the server asked for. */
+internal fun recoveryStep(paired: Boolean, linkConnected: Boolean, voiceReady: Boolean): RecoveryStep = when {
+    !paired || !linkConnected -> RecoveryStep.NONE
+    voiceReady -> RecoveryStep.CLEAR_ERROR
+    else -> RecoveryStep.RESTART_LINK
+}
+
 internal class WakeGate(
     private val now: () -> Long,
     private val jitter: () -> Double = { kotlin.random.Random.nextDouble(0.0, 0.25) },
