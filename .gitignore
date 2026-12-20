@@ -10,3 +10,17 @@ local.properties
 /.cache/
 /tools/interop/.venv/
 __pycache__/
+
+# Personal dashboard data and secrets
+config.js
+wallpaper.webp
+pairing.json
+*token*.txt
+.env
+.env.*
+*.jks
+*.keystore
+
+# Build outputs
+*.apk
+*.aab
