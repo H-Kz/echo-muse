@@ -7,7 +7,7 @@
   style.textContent = `
     #echo-caption { position:fixed; left:0; top:0; width:52vw; height:100vh; z-index:1000;
       
-      padding:calc(var(--safe-top, 2vh) + 2vh) 2vw var(--safe-bottom, 28vh) calc(var(--safe-left, 2vw) + 1vw); display:flex; flex-direction:column; gap:1.6vh; box-sizing:border-box;
+      padding:calc(var(--safe-top, 2vh) + 2vh) 2vw var(--safe-bottom, 26vh) calc(var(--safe-left, 2vw) + 1vw); display:flex; flex-direction:column; gap:1.6vh; box-sizing:border-box;
       color:#fff; font-family:"Zen Kaku Gothic New","Noto Sans JP",sans-serif; pointer-events:none;
       background:linear-gradient(90deg, rgba(5,10,20,.66) 0%, rgba(5,10,20,.5) 70%, rgba(5,10,20,0) 100%);
       opacity:0; transition:opacity .45s ease; }

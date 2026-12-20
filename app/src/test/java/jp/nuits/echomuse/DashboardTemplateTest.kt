@@ -13,6 +13,6 @@ class DashboardTemplateTest {
         val template = read("dashboard/index.html")
         assertEquals(template, read("app/src/main/assets/dashboard/index.html"))
         assertTrue(template.contains("const EMBEDDED_EVENTS = [];"))
-        assertTrue(template.contains("--safe-bottom:28vh"))
+        assertTrue(template.contains("--safe-bottom:26vh"))
     }
 }
