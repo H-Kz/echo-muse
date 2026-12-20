@@ -345,6 +345,9 @@ class MainActivity : Activity() {
     // Avatar & live H.264 media state
     private var loadedStillKey: String? = null
     private var loadedStillBitmap: Bitmap? = null
+    /** Matches the backdrop baked into Muse's avatar (white or black), so no frame shows around it. */
+    private var avatarBackdrop = Color.WHITE
+    private lateinit var videoBackdrop: View
     private lateinit var callAvatarVideo: TextureView
     private var clipPlayer: MediaPlayer? = null
     private var clipTarget: TextureView? = null
@@ -639,7 +642,7 @@ class MainActivity : Activity() {
                 return super.dispatchTouchEvent(event)
             }
         }.apply {
-            background = roundedBg(Color.WHITE, 56f)
+            background = roundedBg(avatarBackdrop, 56f)
             outlineProvider = roundedOutline(56f)
             clipToOutline = true
             contentDescription = "Muse と話す"
@@ -845,12 +848,12 @@ class MainActivity : Activity() {
                 override fun onSurfaceTextureUpdated(st: SurfaceTexture) {}
             }
         }
-        val videoBackdrop = View(context).apply { setBackgroundColor(Color.WHITE) }
+        videoBackdrop = View(context).apply { setBackgroundColor(avatarBackdrop) }
         callBodyFrame.addView(videoBackdrop, MATCH_PARENT, MATCH_PARENT)
         callBodyFrame.place(callLiveVideoView, 35, 35, 350, 350)
         callAvatarImage = ImageView(context).apply {
             scaleType = ImageView.ScaleType.FIT_CENTER
-            setBackgroundColor(Color.WHITE)
+            setBackgroundColor(avatarBackdrop)
         }
         callBodyFrame.place(callAvatarImage, 19, 38, 382, 382)
         callAvatarVideo = avatarVideo()
@@ -1384,6 +1387,16 @@ class MainActivity : Activity() {
             }
         } else {
             null
+        }
+        loadedStillBitmap?.let { bmp ->
+            val c = bmp.getPixel(2, 2)
+            val backdrop = if (Color.red(c) + Color.green(c) + Color.blue(c) < 384) Color.BLACK else Color.WHITE
+            if (backdrop != avatarBackdrop) {
+                avatarBackdrop = backdrop
+                standbyPrimaryCard.background = roundedBg(backdrop, 56f)
+                videoBackdrop.setBackgroundColor(backdrop)
+                callAvatarImage.setBackgroundColor(backdrop)
+            }
         }
     }
 

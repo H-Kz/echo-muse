@@ -153,7 +153,8 @@ object AvatarSync {
 
     private fun pickAppearanceUrl(obj: JSONObject?): String? {
         if (obj == null) return null
-        for (key in arrayOf("light", "dark")) {
+        // Dark first: the black backdrop suits the dark wallpaper. Light when Muse has no dark version.
+        for (key in arrayOf("dark", "light")) {
             val url = obj.optString(key, "").trim()
             if (url.startsWith(AVATAR_PREFIX) && url.length < 1024 && !url.contains('\r') && !url.contains('\n')) {
                 return url
