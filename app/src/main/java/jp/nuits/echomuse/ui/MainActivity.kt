@@ -548,16 +548,16 @@ class MainActivity : Activity() {
             setTextColor(ink)
             setOnClickListener { standbyPrimaryCard.performClick() }
         }
-        idleButtons.place(talk, 142, 414, 230, 52)
+        idleButtons.place(talk, 142, 424, 230, 52)
         standbyNightBtn = roundButton(R.drawable.ic_moon, "夜間モード") { EchoMuseRuntime.toggleNightDim() }
-        idleButtons.place(standbyNightBtn, 380, 413, 54, 54)
+        idleButtons.place(standbyNightBtn, 380, 422, 54, 54)
         val gear = roundButton(R.drawable.ic_gear, "設定") {
             renderSettings(EchoMuseRuntime.state.value)
             settingsOverlay.visibility = View.VISIBLE
         }
-        idleButtons.place(gear, 442, 413, 54, 54)
+        idleButtons.place(gear, 442, 422, 54, 54)
         micState = label("", 1).apply { setPadding(10, 0, 0, 0) }
-        idleButtons.place(micState, 498, 413, 46, 54)
+        idleButtons.place(micState, 498, 422, 46, 54)
         // Connection errors, and the Muse name while no avatar is available.
         standbyPrimaryTitle = label("", 18, true).apply {
             background = roundedBg(0xD911172E.toInt(), 18f)
