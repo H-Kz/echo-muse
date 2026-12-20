@@ -26,7 +26,9 @@
     #echo-caption .user .words { font-size:4.4vh; max-height:2.9em; color:#ffeccb; }
     #echo-caption .muse .words { font-size:5.2vh; max-height:7.25em; font-weight:500; }
     body.night #echo-caption { filter:brightness(.6); }
-    #wrap { transition:opacity .45s ease; }
+    /* Night mode fades in, so the screen never flashes. */
+    #bg, #scrim { transition:filter 3s linear; }
+    #wrap { transition:opacity .45s ease, filter 3s linear; }
     body.echo-talking #wrap { opacity:0; }
     body.echo-talking #echo-caption { opacity:1; }`;
   document.head.appendChild(style);

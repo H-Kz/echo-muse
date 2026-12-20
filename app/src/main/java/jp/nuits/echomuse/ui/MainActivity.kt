@@ -332,6 +332,7 @@ class MainActivity : Activity() {
     companion object {
         private const val FADE_MS = 350L
         private const val NIGHT_BRIGHTNESS = 0.02f
+        private const val NIGHT_FADE_MS = 3_000L
         private const val DASHBOARD_CHECK_MS = 60_000L
         private val CONTROL_SHIFTS = listOf(4f to -3f, -3f to 4f, 3f to 3f, -4f to -4f)
         private const val REQ_PERMISSIONS = 2001
@@ -345,6 +346,9 @@ class MainActivity : Activity() {
         EchoMuseService.start(this)
 
         buildLayout()
+        contentResolver.registerContentObserver(
+            Settings.System.getUriFor(Settings.System.SCREEN_BRIGHTNESS_MODE), false, brightnessModeObserver,
+        )
         applyImmersiveFullscreen()
         window.decorView.post { applyImmersiveFullscreen() }
         requestRuntimePermissionsIfNeeded()
@@ -472,6 +476,8 @@ class MainActivity : Activity() {
         EchoMuseRuntime.attachVideoSurface(null)
         callLiveSurface?.release()
         callLiveSurface = null
+        contentResolver.unregisterContentObserver(brightnessModeObserver)
+        nightAnimator?.cancel()
         brightnessAnimator?.cancel()
         clockJob?.cancel()
         dashboard.destroy()
@@ -522,7 +528,7 @@ class MainActivity : Activity() {
         perimeterView = PerimeterFrameView(this)
         dimScrimView = View(this).apply {
             setBackgroundColor(0x66000000)
-            visibility = View.GONE
+            alpha = 0f
             isClickable = false
         }
 
@@ -594,7 +600,7 @@ class MainActivity : Activity() {
         }
         // The dashboard pages keep --safe-bottom (26vh) clear for this row. Keep both in step.
         panel.place(standbyPrimaryCard, 4, 364, 112, 112)
-        avatarShade = View(context).apply { setBackgroundColor(0xDD000000.toInt()); visibility = View.GONE }
+        avatarShade = View(context).apply { setBackgroundColor(0xDD000000.toInt()); alpha = 0f }
         idleButtons = FrameLayout(context)
         panel.addView(idleButtons, MATCH_PARENT, MATCH_PARENT)
         talkButtons = buildTalkButtons()
@@ -646,6 +652,57 @@ class MainActivity : Activity() {
             }
         }
         place(talkBargeInBtn, 278, 414, 140, 52)
+    }
+
+    private var nightFraction = 0f
+    private var nightAnimator: ValueAnimator? = null
+
+    /** Moves the native controls between their day and night colours over a few seconds. */
+    private fun fadeNightColors(night: Boolean, instant: Boolean) {
+        nightAnimator?.cancel()
+        val end = if (night) 1f else 0f
+        if (instant) return applyNightFraction(end)
+        nightAnimator = ValueAnimator.ofFloat(nightFraction, end).apply {
+            duration = NIGHT_FADE_MS
+            addUpdateListener {
+                val value = it.animatedValue as Float
+                if (value == end || kotlin.math.abs(value - nightFraction) >= 0.03f) applyNightFraction(value)
+            }
+            start()
+        }
+    }
+
+    private fun applyNightFraction(value: Float) {
+        nightFraction = value
+        avatarShade.alpha = value
+        listOf(standbyNightBtn, gearBtn, micState, talkEndBtn, talkBargeInBtn).forEach { it.alpha = 1f - 0.6f * value }
+        styleTalk()
+    }
+
+    private fun styleTalk() {
+        val blocked = talk.tag == true
+        fun blend(day: Int, night: Int) =
+            android.animation.ArgbEvaluator().evaluate(nightFraction, day, night) as Int
+        val text = blend(if (blocked) Color.WHITE else ink, 0xFF7F8CA3.toInt())
+        talk.background = roundedBg(if (blocked) 0xB311172E.toInt() else blend(mint, 0xFF16202E.toInt()), 26f)
+        talk.setTextColor(text)
+        if (talk.paddingLeft == 0) talk.setCompoundDrawables(null, null, null, null)
+        else talk.icon(R.drawable.ic_mic, 26, text)
+    }
+
+    private val brightnessModeObserver = object : android.database.ContentObserver(android.os.Handler(android.os.Looper.getMainLooper())) {
+        override fun onChange(selfChange: Boolean) = updateBacklight(lastAppliedDimBrightness == true, instant = false)
+    }
+
+    /** With automatic brightness on, Android alone controls the backlight. Two controllers would fight. */
+    private fun updateBacklight(night: Boolean, instant: Boolean) {
+        val automatic = Settings.System.getInt(contentResolver, Settings.System.SCREEN_BRIGHTNESS_MODE, 0) ==
+            Settings.System.SCREEN_BRIGHTNESS_MODE_AUTOMATIC
+        if (!automatic) return fadeBrightness(night, instant)
+        brightnessAnimator?.cancel()
+        window.attributes = window.attributes.apply {
+            screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+        }
     }
 
     private var brightnessAnimator: ValueAnimator? = null
@@ -975,14 +1032,18 @@ class MainActivity : Activity() {
             }
         }
         val night = st.nightDimEnabled
-        // Captions stay readable without the scrim. The backlight stays low in calls too.
-        dimScrimView.visibility = if (night && stage != ScreenStage.CALL) View.VISIBLE else View.GONE
-        avatarShade.visibility = if (night) View.VISIBLE else View.GONE
-        val controlAlpha = if (night) 0.4f else 1f
-        listOf(standbyNightBtn, gearBtn, micState, talkEndBtn, talkBargeInBtn).forEach { it.alpha = controlAlpha }
+        // Captions stay readable without the scrim.
+        val scrim = night && stage != ScreenStage.CALL
+        val firstRender = lastAppliedDimBrightness == null
+        if (dimScrimView.tag != scrim) {
+            dimScrimView.tag = scrim
+            dimScrimView.visibility = View.VISIBLE
+            dimScrimView.animate().alpha(if (scrim) 1f else 0f).setDuration(if (firstRender) 0L else NIGHT_FADE_MS).start()
+        }
         if (lastAppliedDimBrightness != night) {
-            fadeBrightness(night, instant = lastAppliedDimBrightness == null)
             lastAppliedDimBrightness = night
+            fadeNightColors(night, firstRender)
+            updateBacklight(night, firstRender)
         }
 
         // Perimeter frame signal
@@ -1032,17 +1093,12 @@ class MainActivity : Activity() {
             ErrorSeverity.NETWORK_WARNING -> "再接続"
             else -> if (blocked) "本体ボタンでマイクON" else "タップして話す"
         }
-        val night = st.nightDimEnabled
-        if (talk.text != action || talk.tag != night) {
+        if (talk.text != action || talk.tag != blocked) {
             talk.text = action
-            talk.tag = night
-            val talkText = if (night) 0xFF7F8CA3.toInt() else ink
+            talk.tag = blocked
             val inset = if (blocked || st.errorSeverity != ErrorSeverity.NONE) 0 else 14
             talk.setPadding(inset, 0, inset, 0)
-            talk.background = roundedBg(if (blocked) 0xB311172E.toInt() else if (night) 0xFF16202E.toInt() else mint, 26f)
-            talk.setTextColor(if (night) talkText else if (blocked) Color.WHITE else ink)
-            if (blocked || st.errorSeverity != ErrorSeverity.NONE) talk.setCompoundDrawables(null, null, null, null)
-            else talk.icon(R.drawable.ic_mic, 26, talkText)
+            styleTalk()
         }
         if (micState.tag != muted) {
             micState.tag = muted
