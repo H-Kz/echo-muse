@@ -975,18 +975,7 @@ class LinkSession(
                 JSONObject().put("ok", false).put("error", "command failed")
             }
         }
-        val ok = resultObj.optBoolean("ok", false)
-        val reply = JSONObject()
-            .put("method", "link.result")
-            .put("id", invokeId)
-            .put("ok", ok)
-            .apply {
-                if (ok) {
-                    put("payload", resultObj.opt("payload") ?: JSONObject())
-                } else {
-                    put("error", resultObj.optString("error", "command failed"))
-                }
-            }
+        val reply = linkResultMessage(invokeId, resultObj)
         try {
             val encoded = ControlFraming.encodeMessage(reply)
             sendEncryptedList {
@@ -1101,4 +1090,16 @@ class LinkSession(
             if (!socket.send(f.toByteString())) throw IOException("WebSocket send failed")
         }
     }
+}
+
+internal fun linkResultMessage(invokeId: String, result: JSONObject): JSONObject {
+    val ok = result.optBoolean("ok", false)
+    val reply = JSONObject().put("method", "link.result").put("id", invokeId).put("ok", ok)
+    if (ok) {
+        reply.put("payload", result.opt("payload") ?: JSONObject())
+    } else {
+        reply.put("error", result.optString("error", "command failed"))
+        result.optJSONObject("payload")?.let { reply.put("payload", it) }
+    }
+    return reply
 }

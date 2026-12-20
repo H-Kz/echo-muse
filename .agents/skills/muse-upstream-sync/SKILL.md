@@ -24,5 +24,5 @@ python scripts/build_wakeword.py --commit $sha
 4. 全検証成功後に `mise run upstream:set-baseline -- $sha` を実行し、`mise run verify-interop` と `mise run upstream:check` で再確認する。
 
 上流のシェルスクリプトは実行しない。executor.py、fileops.py、system.run を取り込まない。
-公開コマンドは device.health、display.card、device.guide に限定する。
+公開コマンドは device.health、display.card、dashboard.html.get、dashboard.html.update、device.guide に限定する。
 実機の認証情報、pairing.json、SDK トークンを参照・変更・コピーしない。検証には合成データを使う。

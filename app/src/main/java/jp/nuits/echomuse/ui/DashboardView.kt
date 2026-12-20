@@ -9,10 +9,13 @@ import android.webkit.ConsoleMessage
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import java.io.File
+import java.io.IOException
+import jp.nuits.echomuse.service.EchoMuseRuntime
 import org.json.JSONObject
 
 /**
@@ -24,8 +27,8 @@ import org.json.JSONObject
  */
 @SuppressLint("ViewConstructor")
 internal class DashboardView(context: Context) : FrameLayout(context) {
-    private val dir = File(Environment.getExternalStorageDirectory(), "echo-muse/dashboard")
-    private val index = File(dir, "index.html")
+    private val dir = EchoMuseRuntime.dashboardHtml.dir
+    private val index = EchoMuseRuntime.dashboardHtml.index
     private val config = File(dir, "config.js")
     private var web: WebView? = null
     private var loadedUrl = ""
@@ -57,6 +60,12 @@ internal class DashboardView(context: Context) : FrameLayout(context) {
         loadedUrl = url
         loadedStamp = stamp
         if (sameUrl) web.reload() else web.loadUrl(url)
+    }
+
+    /** Reloads even if the new file has the same size and time. onPageFinished resends the state. */
+    fun reloadNow() {
+        loadedStamp = ""
+        checkForUpdate()
     }
 
     fun setState(pinnedNotice: String, nightDim: Boolean, linkConnected: Boolean) {
@@ -93,6 +102,13 @@ internal class DashboardView(context: Context) : FrameLayout(context) {
     private fun currentUrl() = if (index.canRead()) "file://${index.absolutePath}" else ASSET_URL
 
     private fun currentStamp() = listOf(index, config).joinToString("|") { "${it.lastModified()}:${it.length()}" }
+
+    private fun isDashboardFile(path: String): Boolean = try {
+        val file = File(path).canonicalPath
+        file.startsWith("/android_asset/dashboard/") || file.startsWith(dir.canonicalPath + "/")
+    } catch (_: IOException) {
+        false
+    }
 
     private fun seed() {
         if (!Environment.isExternalStorageManager() || index.exists()) return
@@ -134,6 +150,12 @@ internal class DashboardView(context: Context) : FrameLayout(context) {
         view.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(v: WebView, request: WebResourceRequest) =
                 request.isForMainFrame && request.url.toString() != loadedUrl
+
+            // The page may come from a remote command, so keep the app's own files (tokens) out of reach.
+            override fun shouldInterceptRequest(v: WebView, request: WebResourceRequest): WebResourceResponse? {
+                if (request.url.scheme != "file" || isDashboardFile(request.url.path.orEmpty())) return null
+                return WebResourceResponse("text/plain", "utf-8", 403, "Forbidden", emptyMap(), "".byteInputStream())
+            }
 
             override fun onPageFinished(v: WebView, url: String) {
                 if (v !== web) return

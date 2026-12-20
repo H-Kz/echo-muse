@@ -53,6 +53,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import jp.nuits.echomuse.protocol.AvatarAssets
@@ -327,6 +328,9 @@ class MainActivity : Activity() {
             EchoMuseRuntime.state.collect { st ->
                 renderState(st)
             }
+        }
+        uiScope.launch {
+            EchoMuseRuntime.dashboardHtml.revision.drop(1).collect { dashboard.reloadNow() }
         }
         clockJob = uiScope.launch {
             var tick = 0

@@ -268,7 +268,13 @@ A bedside and desk smart display running Echo Muse on LineageOS 18.1 with a 960x
 
 - Supports hands-free realtime voice conversations and live captions on screen.
 - Supports `device.health` to inspect uptime, memory, Wi-Fi and wake-word status.
-- Supports `display.card` to pin or clear a short reminder or status note on the ambient clock screen."""
+- Supports `display.card` to pin or clear a short reminder or status note on the ambient clock screen.
+- Supports `dashboard.html.get` to read the current standby dashboard HTML.
+- Supports `dashboard.html.update` to replace the standby dashboard HTML and reload it."""
+
+    internal var dashboardHtml = DashboardHtmlStore(
+        File(android.os.Environment.getExternalStorageDirectory(), "echo-muse/dashboard"),
+    )
 
     fun initialize(context: Context) {
         val ctx = context.applicationContext
@@ -1981,6 +1987,14 @@ A bedside and desk smart display running Echo Muse on LineageOS 18.1 with a 960x
             .put("description", "Show or clear a short text note on the Echo Show 5 ambient standby display.")
             .put("required", JSONObject().put("text", JSONObject().put("type", "string").put("description", "Note text to pin on screen, or empty string to clear.")))
             .put("optional", JSONObject())
+        val htmlGetCmd = JSONObject()
+            .put("description", "Read the current standby dashboard HTML (index.html) with its SHA-256.")
+            .put("required", JSONObject())
+            .put("optional", JSONObject())
+        val htmlUpdateCmd = JSONObject()
+            .put("description", "Replace the standby dashboard HTML (index.html) and reload the 960x480 standby screen.")
+            .put("required", JSONObject().put("html", JSONObject().put("type", "string").put("description", "Complete new HTML document, UTF-8, at most 256 KiB.")))
+            .put("optional", JSONObject().put("expected_sha256", JSONObject().put("type", "string").put("description", "SHA-256 of the HTML being replaced, from dashboard.html.get. The update is refused with a conflict if it no longer matches.")))
         return DeviceDescription(
             nodeId = nodeId,
             displayName = "Echo Show 5",
@@ -1991,6 +2005,8 @@ A bedside and desk smart display running Echo Muse on LineageOS 18.1 with a 960x
             commands = mapOf(
                 "device.health" to healthCmd,
                 "display.card" to cardCmd,
+                "dashboard.html.get" to htmlGetCmd,
+                "dashboard.html.update" to htmlUpdateCmd,
             ),
         )
     }
@@ -2038,8 +2054,29 @@ A bedside and desk smart display running Echo Muse on LineageOS 18.1 with a 960x
                     JSONObject().put("ok", true).put("payload", JSONObject().put("pinned", text))
                 }
             }
+            "dashboard.html.get", "dashboard.html.update" -> {
+                if (!isDashboardOwner(ownerKey)) {
+                    JSONObject().put("ok", false).put("error", "unpaired")
+                } else if (name == "dashboard.html.get") {
+                    dashboardHtml.get()
+                } else {
+                    dashboardHtml.update(params) {
+                        onBeforeStateUpdateForTest?.invoke()
+                        isDashboardOwner(ownerKey)
+                    }
+                }
+            }
             else -> JSONObject().put("ok", false).put("error", "unknown command: $name")
         }
+    }
+
+    // Same rule as display.card.
+    private fun isDashboardOwner(ownerKey: String?): Boolean {
+        val st = store
+        val shown = _state.value.pairedOwnerKey
+        return ownerKey == null ||
+            ((st == null || st.pairingMatchesOwner(ownerKey)) &&
+                (shown == ownerKey || (st == null && shown.isEmpty())))
     }
 
     private fun restartAudioLoop() {
