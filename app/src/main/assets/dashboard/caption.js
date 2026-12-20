@@ -6,15 +6,16 @@
   const style = document.createElement("style");
   style.textContent = `
     #echo-caption { position:fixed; left:0; top:0; width:52vw; height:100vh; z-index:1000;
-      padding:6vh 2vw 22vh 4vw; display:flex; flex-direction:column; gap:1.6vh; box-sizing:border-box;
+      
+      padding:calc(var(--safe-top, 2vh) + 2vh) 2vw var(--safe-bottom, 28vh) calc(var(--safe-left, 2vw) + 1vw); display:flex; flex-direction:column; gap:1.6vh; box-sizing:border-box;
       color:#fff; font-family:"Zen Kaku Gothic New","Noto Sans JP",sans-serif; pointer-events:none;
       background:linear-gradient(90deg, rgba(5,10,20,.66) 0%, rgba(5,10,20,.5) 70%, rgba(5,10,20,0) 100%);
       opacity:0; transition:opacity .45s ease; }
     #echo-caption.solid { background:#0b1220; }
-    #echo-caption .status { flex:none; font-size:3.4vh; font-weight:500; color:#9af4e3; min-height:1.4em; }
+    #echo-caption .status { flex:none; font-size:3.4vh; line-height:1.4; font-weight:500; color:#9af4e3; min-height:1.4em; }
     #echo-caption .turn { display:flex; flex-direction:column; min-height:0; }
     #echo-caption .turn.empty { display:none; }
-    #echo-caption .who { flex:none; font-size:2.9vh; font-weight:700; letter-spacing:.08em; }
+    #echo-caption .who { flex:none; font-size:2.9vh; line-height:1.4; font-weight:700; letter-spacing:.08em; }
     #echo-caption .user .who { color:#ffd38a; }
     #echo-caption .muse .who { color:#9af4e3; }
     /* Anchored to the bottom, so long text always shows its newest whole lines. */

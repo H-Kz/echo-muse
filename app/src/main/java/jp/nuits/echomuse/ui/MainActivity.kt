@@ -528,41 +528,42 @@ class MainActivity : Activity() {
                 return super.dispatchTouchEvent(event)
             }
         }.apply {
-            background = roundedBg(Color.WHITE, 36f)
-            outlineProvider = roundedOutline(36f)
+            background = roundedBg(Color.WHITE, 56f)
+            outlineProvider = roundedOutline(56f)
             clipToOutline = true
             contentDescription = "Muse と話す"
         }
-        panel.place(standbyPrimaryCard, 24, 392, 72, 72)
+        // The dashboard pages keep --safe-bottom (28vh) clear for this row. Keep both in step.
+        panel.place(standbyPrimaryCard, 20, 356, 112, 112)
         idleButtons = FrameLayout(context)
         panel.addView(idleButtons, MATCH_PARENT, MATCH_PARENT)
         talkButtons = buildTalkButtons()
         panel.addView(talkButtons, MATCH_PARENT, MATCH_PARENT)
         standbyAvatarImage = ImageView(context).apply { scaleType = ImageView.ScaleType.FIT_CENTER }
-        standbyPrimaryCard.place(standbyAvatarImage, 3, 6, 66, 66)
+        standbyPrimaryCard.place(standbyAvatarImage, 5, 9, 102, 102)
         standbyAvatarVideo = avatarVideo()
-        standbyPrimaryCard.place(standbyAvatarVideo, 3, 6, 66, 66)
+        standbyPrimaryCard.place(standbyAvatarVideo, 5, 9, 102, 102)
         talk = label("", 20, true).apply {
             setSingleLine()
             setTextColor(ink)
             setOnClickListener { standbyPrimaryCard.performClick() }
         }
-        idleButtons.place(talk, 106, 402, 230, 52)
+        idleButtons.place(talk, 142, 402, 230, 52)
         standbyNightBtn = roundButton(R.drawable.ic_moon, "夜間モード") { EchoMuseRuntime.toggleNightDim() }
-        idleButtons.place(standbyNightBtn, 346, 401, 54, 54)
+        idleButtons.place(standbyNightBtn, 380, 401, 54, 54)
         val gear = roundButton(R.drawable.ic_gear, "設定") {
             renderSettings(EchoMuseRuntime.state.value)
             settingsOverlay.visibility = View.VISIBLE
         }
-        idleButtons.place(gear, 410, 401, 54, 54)
+        idleButtons.place(gear, 442, 401, 54, 54)
         micState = label("", 1).apply { setPadding(10, 0, 0, 0) }
-        idleButtons.place(micState, 468, 401, 46, 54)
+        idleButtons.place(micState, 498, 401, 46, 54)
         // Connection errors, and the Muse name while no avatar is available.
         standbyPrimaryTitle = label("", 18, true).apply {
             background = roundedBg(0xD911172E.toInt(), 18f)
             setPadding(16, 0, 16, 0)
         }
-        panel.place(standbyPrimaryTitle, 24, 326, 440, 58)
+        panel.place(standbyPrimaryTitle, 142, 340, 354, 56)
     }
 
     // Shown in place of the standby buttons while a voice call runs over the dashboard.
@@ -574,7 +575,7 @@ class MainActivity : Activity() {
             icon(R.drawable.ic_phone, 24, 0xFF240D14.toInt())
             setPadding(28, 0, 28, 0)
             setOnClickListener { EchoMuseRuntime.hangupCall() }
-        }, 106, 402, 140, 52)
+        }, 142, 402, 140, 52)
         talkBargeInBtn = label("割り込む", 20, true).apply {
             setTextColor(ink)
             background = roundedBg(mint, 26f)
@@ -582,7 +583,7 @@ class MainActivity : Activity() {
                 if (EchoMuseRuntime.state.value.callPhase == CallPhase.SPEAKING) EchoMuseRuntime.bargeInCall()
             }
         }
-        place(talkBargeInBtn, 258, 402, 140, 52)
+        place(talkBargeInBtn, 294, 402, 140, 52)
     }
 
     private fun View.fade(show: Boolean) {

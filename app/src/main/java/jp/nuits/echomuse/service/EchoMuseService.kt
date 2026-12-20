@@ -273,7 +273,7 @@ A bedside and desk smart display running Echo Muse on LineageOS 18.1 with a 960x
 - Supports `display.card` to pin or clear a short reminder or status note on the ambient clock screen.
 - Supports `dashboard.html.get` to read the current standby dashboard HTML.
 - Supports `dashboard.html.update` to replace the standby dashboard HTML and reload it.
-- During a voice call the dashboard stays visible and the app calls `window.onEchoCaption({userText, museText, speaking, active, status})`. If the page does not define it, a default panel covers the left half and hides `#wrap`. `active` is false when the call ends. Keep the bottom 100 px of the left half free for the native avatar and buttons."""
+- During a voice call the dashboard stays visible and the app calls `window.onEchoCaption({userText, museText, speaking, active, status})`. If the page does not define it, a default panel covers the left half and hides `#wrap`. `active` is false when the call ends. Keep the bottom 28vh of the left half free for the native avatar and buttons (`--safe-bottom` in the default page)."""
 
     internal var dashboardHtml = DashboardHtmlStore(
         File(android.os.Environment.getExternalStorageDirectory(), "echo-muse/dashboard"),

@@ -4,32 +4,39 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Echo Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
+  /* Safe area. The app draws the avatar and buttons over the bottom left, up to 28vh from the bottom. */
+  :root { --safe-top:2vh; --safe-right:2vw; --safe-bottom:28vh; --safe-left:2vw; }
   * { margin:0; padding:0; box-sizing:border-box; }
   html,body { width:100%; height:100%; overflow:hidden; background:#0b1220; color:#fff;
-    font-family:"Hiragino Sans","Noto Sans JP",sans-serif; }
-  #bg { position:fixed; inset:0; background-size:cover; background-position:center; }
+    font-family:"Zen Kaku Gothic New","Hiragino Sans","Noto Sans JP",sans-serif; }
+  #bg { position:fixed; inset:0; background-size:140% auto; background-position:82% 38%; background-repeat:no-repeat; }
   #scrim { position:fixed; inset:0;
     background:linear-gradient(90deg, rgba(5,10,20,.72) 0%, rgba(5,10,20,.45) 45%, rgba(5,10,20,.08) 75%); }
-  #wrap { position:fixed; inset:0; display:flex; padding:4.5vh 4vw; gap:3vw; }
-  #left { flex:1.15; display:flex; flex-direction:column; justify-content:center; }
-  #clock { font-size:19vh; font-weight:200; letter-spacing:.01em; line-height:1;
+  /* Widgets stay in the left half, so the right half of the wallpaper is clear. */
+  #wrap { position:fixed; inset:0; display:grid; grid-template-columns:calc(50vw - var(--safe-left)) 1fr;
+    grid-template-rows:auto minmax(0,1fr);
+    padding:var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left); }
+  #left { grid-column:1; grid-row:1; }
+  #clock { font-size:22vh; font-weight:200; letter-spacing:.01em; line-height:.95;
     text-shadow:0 2px 18px rgba(0,0,0,.55); }
-  #date { font-size:4.6vh; opacity:.92; margin-top:1.5vh; text-shadow:0 1px 10px rgba(0,0,0,.6); }
-  #notice { font-size:3.4vh; opacity:.85; margin-top:3vh; min-height:1.4em;
-    text-shadow:0 1px 10px rgba(0,0,0,.6); }
-  #right { flex:1; display:flex; flex-direction:column; justify-content:center; gap:3.5vh; }
-  .card { background:rgba(8,14,26,.46); border:1px solid rgba(255,255,255,.16);
-    border-radius:18px; padding:2.6vh 2.2vw; backdrop-filter:blur(6px); }
-  .card h2 { font-size:2.8vh; font-weight:600; opacity:.75; letter-spacing:.12em; margin-bottom:1.2vh; }
-  #weather-main { display:flex; align-items:baseline; gap:1.2vw; }
-  #weather-icon { font-size:8vh; line-height:1; }
-  #weather-temp { font-size:9vh; font-weight:200; line-height:1; }
-  #weather-desc { font-size:3.6vh; opacity:.92; }
-  #weather-sub { font-size:3.2vh; opacity:.82; margin-top:1vh; }
+  #date { font-size:4.6vh; line-height:1.4; opacity:.92; margin-top:.5vh; text-shadow:0 1px 10px rgba(0,0,0,.6); }
+  #notice { font-size:3vh; line-height:1.4; opacity:.85; text-shadow:0 1px 10px rgba(0,0,0,.6);
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #right { grid-column:1; grid-row:2; display:flex; gap:1vw; margin-top:1vh; min-height:0; }
+  .card { flex:1; min-width:0; background:rgba(8,14,26,.46); border:1px solid rgba(255,255,255,.16);
+    border-radius:14px; padding:1.5vh 1.2vw; backdrop-filter:blur(6px); overflow:hidden; }
+  .card h2 { font-size:2.8vh; line-height:1.4; font-weight:600; opacity:.75; letter-spacing:.12em; margin-bottom:.4vh; }
+  #weather-main { display:flex; align-items:center; gap:1vw; white-space:nowrap; }
+  #weather-icon { font-size:11vh; line-height:1.1; }
+  #weather-temp { font-size:12vh; font-weight:200; line-height:1.1; }
+  #weather-desc { font-size:3.8vh; line-height:1.3; opacity:.92; margin-top:.6vh; }
+  #weather-sub { font-size:3vh; line-height:1.35; opacity:.82; margin-top:.4vh; white-space:pre-line; }
   #events { list-style:none; }
-  #events li { display:flex; gap:1.4vw; font-size:3.6vh; padding:.55vh 0; }
-  #events .t { opacity:.8; min-width:5.2em; font-variant-numeric:tabular-nums; }
+  #events li { display:flex; flex-direction:column; font-size:3.4vh; line-height:1.3; padding:.4vh 0; }
+  #events .t { opacity:.8; font-size:2.9vh; font-variant-numeric:tabular-nums; }
   #events .title { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   #events .empty { opacity:.7; }
   body.night #bg, body.night #scrim, body.night #wrap { filter:brightness(.45); }
@@ -46,16 +53,15 @@
   </div>
   <div id="right">
     <div class="card">
-      <h2>東京の天気</h2>
       <div id="weather-main">
         <div id="weather-icon">…</div>
         <div id="weather-temp">--°</div>
-        <div id="weather-desc"></div>
       </div>
+      <div id="weather-desc"></div>
       <div id="weather-sub"></div>
     </div>
     <div class="card">
-      <h2>予定</h2>
+      <h2 id="events-title">予定</h2>
       <ul id="events"><li class="empty">読み込み中…</li></ul>
     </div>
   </div>
@@ -63,174 +69,61 @@
 <script src="config.js"></script>
 <script>
 "use strict";
-// config.js (任意): window.DASH_CONFIG = { icsUrl: "https://..." };
 const CFG = window.DASH_CONFIG || {};
-const LAT = 35.69, LON = 139.70; // 東京23区固定
-
-// ---- 壁紙: wallpaper.webp があれば使い、更新されたら差し替える ----
-let wallpaperStamp = 0;
+const LAT = 35.69, LON = 139.70;
+// Template: copy to /sdcard/echo-muse/dashboard/index.html. Keep real events and wallpaper links out of Git.
+// Example: { day: "今日", time: "10:00", title: "予定の例" }
+const EMBEDDED_EVENTS = [];
+const MAX_EVENTS = 3; // As many as the card can show in full.
+// Uses wallpaperUrl from config.js when set, otherwise wallpaper.webp in this folder.
+// The local file is read through CSS, because fetch() does not work on file:// pages.
+function showWallpaper(src) { document.getElementById("bg").style.backgroundImage = "url('" + src + "')"; }
 function refreshWallpaper() {
-  const stamp = Date.now();
-  const img = new Image();
-  img.onload = () => {
-    document.getElementById("bg").style.backgroundImage =
-      "url('wallpaper.webp?t=" + stamp + "')";
-    wallpaperStamp = stamp;
-  };
-  img.src = "wallpaper.webp?t=" + stamp;
+  const url = CFG.wallpaperUrl;
+  if (!url) return showWallpaper("wallpaper.webp");
+  showWallpaper(localStorage.getItem("wallpaperData") || "wallpaper.webp");
+  fetch(url, { cache: "no-store" }).then(r => { if (!r.ok) throw 0; return r.blob(); }).then(blob => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      try { localStorage.setItem("wallpaperData", reader.result); } catch (e) {}
+      showWallpaper(reader.result);
+    };
+    reader.readAsDataURL(blob);
+  }).catch(() => {});
 }
 refreshWallpaper();
 setInterval(refreshWallpaper, 5 * 60 * 1000);
-
-// ---- 時計 ----
 const WD = ["日","月","火","水","木","金","土"];
 function tickClock() {
   const now = new Date();
-  const hh = String(now.getHours()).padStart(2, "0");
-  const mm = String(now.getMinutes()).padStart(2, "0");
-  document.getElementById("clock").textContent = hh + ":" + mm;
-  document.getElementById("date").textContent =
-    (now.getMonth() + 1) + "月" + now.getDate() + "日（" + WD[now.getDay()] + "）";
+  document.getElementById("clock").textContent = String(now.getHours()).padStart(2,"0") + ":" + String(now.getMinutes()).padStart(2,"0");
+  document.getElementById("date").textContent = (now.getMonth()+1) + "月" + now.getDate() + "日（" + WD[now.getDay()] + "）";
 }
-tickClock();
-setInterval(tickClock, 1000);
-
-// ---- 焼き付き防止: 数分ごとに数pxだけ全体をずらす ----
-const SHIFTS = [[0,0],[3,2],[-3,1],[2,-2],[-2,-3]];
-let shiftIdx = 0;
-setInterval(() => {
-  shiftIdx = (shiftIdx + 1) % SHIFTS.length;
-  const [x, y] = SHIFTS[shiftIdx];
-  document.getElementById("wrap").style.transform =
-    "translate(" + x + "px," + y + "px)";
-}, 4 * 60 * 1000);
-
-// ---- 天気 (Open-Meteo, 東京23区固定) ----
-const WMO = {
-  0:["☀️","快晴"],1:["🌤️","晴れ"],2:["⛅","曇り時々晴れ"],3:["☁️","曇り"],
-  45:["🌫️","霧"],48:["🌫️","霧"],51:["🌦️","霧雨"],53:["🌦️","霧雨"],55:["🌦️","霧雨"],
-  56:["🌧️","着氷性の霧雨"],57:["🌧️","着氷性の霧雨"],
-  61:["🌧️","雨"],63:["🌧️","雨"],65:["🌧️","強い雨"],
-  66:["🌧️","着氷性の雨"],67:["🌧️","着氷性の雨"],
-  71:["🌨️","雪"],73:["🌨️","雪"],75:["❄️","強い雪"],77:["🌨️","雪"],
-  80:["🌦️","にわか雨"],81:["🌦️","にわか雨"],82:["🌧️","激しいにわか雨"],
-  85:["🌨️","にわか雪"],86:["🌨️","にわか雪"],
-  95:["⛈️","雷雨"],96:["⛈️","雷雨"],99:["⛈️","雷雨"]
-};
+tickClock(); setInterval(tickClock, 1000);
+const SHIFTS = [[0,0],[3,2],[-3,1],[2,-2],[-2,-3]]; let shiftIdx = 0;
+setInterval(() => { shiftIdx = (shiftIdx+1) % SHIFTS.length; const [x,y] = SHIFTS[shiftIdx]; document.getElementById("wrap").style.transform = "translate(" + x + "px," + y + "px)"; }, 4*60*1000);
+const WMO = {0:["☀️","快晴"],1:["🌤️","晴れ"],2:["⛅","曇り時々晴れ"],3:["☁️","曇り"],45:["🌫️","霧"],48:["🌫️","霧"],51:["🌦️","霧雨"],53:["🌦️","霧雨"],55:["🌦️","霧雨"],56:["🌧️","着氷性の霧雨"],57:["🌧️","着氷性の霧雨"],61:["🌧️","雨"],63:["🌧️","雨"],65:["🌧️","強い雨"],66:["🌧️","着氷性の雨"],67:["🌧️","着氷性の雨"],71:["🌨️","雪"],73:["🌨️","雪"],75:["❄️","強い雪"],77:["🌨️","雪"],80:["🌦️","にわか雨"],81:["🌦️","にわか雨"],82:["🌧️","激しいにわか雨"],85:["🌨️","にわか雪"],86:["🌨️","にわか雪"],95:["⛈️","雷雨"],96:["⛈️","雷雨"],99:["⛈️","雷雨"]};
 async function refreshWeather() {
   try {
-    const url = "https://api.open-meteo.com/v1/forecast?latitude=" + LAT +
-      "&longitude=" + LON +
-      "&current=temperature_2m,weather_code" +
-      "&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max" +
-      "&timezone=Asia%2FTokyo&forecast_days=2";
-    const res = await fetch(url);
-    const data = await res.json();
-    const code = data.current.weather_code;
-    const [icon, desc] = WMO[code] || ["🌡️", ""];
+    const url = "https://api.open-meteo.com/v1/forecast?latitude=" + LAT + "&longitude=" + LON + "&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=Asia%2FTokyo&forecast_days=2";
+    const data = await (await fetch(url)).json();
+    const [icon, desc] = WMO[data.current.weather_code] || ["🌡️",""];
     document.getElementById("weather-icon").textContent = icon;
-    document.getElementById("weather-temp").textContent =
-      Math.round(data.current.temperature_2m) + "°";
+    document.getElementById("weather-temp").textContent = Math.round(data.current.temperature_2m) + "°";
     document.getElementById("weather-desc").textContent = desc;
-    const hi = Math.round(data.daily.temperature_2m_max[0]);
-    const lo = Math.round(data.daily.temperature_2m_min[0]);
     const pop = data.daily.precipitation_probability_max[0];
-    document.getElementById("weather-sub").textContent =
-      "最高 " + hi + "° / 最低 " + lo + "°" +
-      (pop != null ? "　降水確率 " + pop + "%" : "");
-  } catch (e) { /* 前回表示を維持 */ }
+    document.getElementById("weather-sub").textContent = "最高 " + Math.round(data.daily.temperature_2m_max[0]) + "° / 最低 " + Math.round(data.daily.temperature_2m_min[0]) + "°" + (pop != null ? "\n降水確率 " + pop + "%" : "");
+  } catch (e) {}
 }
-refreshWeather();
-setInterval(refreshWeather, 30 * 60 * 1000);
-
-// ---- 予定 (ICS) ----
-function parseIcsDate(v) {
-  // 20261221T100000 / 20261221T100000Z / 20261221
-  const m = v.match(/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z)?)?/);
-  if (!m) return null;
-  if (m[7] === "Z") return new Date(Date.UTC(+m[1], +m[2]-1, +m[3], +m[4], +m[5], +m[6]));
-  return new Date(+m[1], +m[2]-1, +m[3], +(m[4]||0), +(m[5]||0), +(m[6]||0));
-}
-function parseIcs(text) {
-  const lines = text.replace(/\r\n[ \t]/g, "").split(/\r?\n/);
-  const events = [];
-  let cur = null;
-  for (const line of lines) {
-    if (line === "BEGIN:VEVENT") cur = {};
-    else if (line === "END:VEVENT") { if (cur) events.push(cur); cur = null; }
-    else if (cur) {
-      const i = line.indexOf(":");
-      if (i < 0) continue;
-      const key = line.slice(0, i).split(";")[0];
-      const val = line.slice(i + 1);
-      if (key === "SUMMARY") cur.title = val.replace(/\\,/g, ",").replace(/\\n/g, " ");
-      else if (key === "DTSTART") { cur.start = parseIcsDate(val); cur.allDay = !val.includes("T"); }
-      else if (key === "RRULE") cur.rrule = val;
-    }
-  }
-  return events;
-}
-function expandEvents(events, from, to) {
-  const out = [];
-  for (const ev of events) {
-    if (!ev.start) continue;
-    if (!ev.rrule) {
-      if (ev.start >= from && ev.start < to) out.push(ev);
-      continue;
-    }
-    const freq = (ev.rrule.match(/FREQ=(\w+)/) || [])[1];
-    const stepDays = freq === "DAILY" ? 1 : freq === "WEEKLY" ? 7 : 0;
-    if (!stepDays) { if (ev.start >= from && ev.start < to) out.push(ev); continue; }
-    let d = new Date(ev.start);
-    let guard = 0;
-    while (d < to && guard++ < 400) {
-      if (d >= from) out.push({ title: ev.title, start: new Date(d), allDay: ev.allDay });
-      d = new Date(d.getTime() + stepDays * 86400000);
-    }
-  }
-  return out.sort((a, b) => a.start - b.start);
-}
-async function refreshEvents() {
+refreshWeather(); setInterval(refreshWeather, 30*60*1000);
+function renderEmbedded() {
   const ul = document.getElementById("events");
-  if (!CFG.icsUrl) {
-    ul.innerHTML = '<li class="empty">カレンダー未設定</li>';
-    return;
-  }
-  try {
-    const res = await fetch(CFG.icsUrl);
-    const text = await res.text();
-    const now = new Date();
-    const from = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    const to = new Date(from.getTime() + 2 * 86400000);
-    const list = expandEvents(parseIcs(text), from, to)
-      .filter(ev => ev.allDay || ev.start.getTime() >= now.getTime() - 30 * 60000)
-      .slice(0, 5);
-    if (!list.length) {
-      ul.innerHTML = '<li class="empty">今日・明日の予定なし</li>';
-      return;
-    }
-    ul.innerHTML = list.map(ev => {
-      const day = ev.start.getDate() === now.getDate() ? "今日" : "明日";
-      const time = ev.allDay ? "終日" :
-        String(ev.start.getHours()).padStart(2, "0") + ":" +
-        String(ev.start.getMinutes()).padStart(2, "0");
-      const title = (ev.title || "(無題)")
-        .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-      return "<li><span class='t'>" + day + " " + time +
-        "</span><span class='title'>" + title + "</span></li>";
-    }).join("");
-  } catch (e) { /* 前回表示を維持 */ }
+  const more = EMBEDDED_EVENTS.length - MAX_EVENTS;
+  document.getElementById("events-title").textContent = more > 0 ? "予定（ほか" + more + "件）" : "予定";
+  ul.innerHTML = EMBEDDED_EVENTS.length ? EMBEDDED_EVENTS.slice(0, MAX_EVENTS).map(ev => "<li><span class='t'>" + ev.day + " " + ev.time + "</span><span class='title'>" + String(ev.title).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;") + "</span></li>").join("") : '<li class="empty">今日・明日の予定なし</li>';
 }
-refreshEvents();
-setInterval(refreshEvents, 15 * 60 * 1000);
-
-// ---- ネイティブ連携 (echo-muse側から呼ばれる) ----
-// window.onEchoState({ pinnedNotice: "...", nightDim: true, linkConnected: true })
-window.onEchoState = function (state) {
-  if (state.pinnedNotice != null)
-    document.getElementById("notice").textContent = state.pinnedNotice;
-  document.body.classList.toggle("night", !!state.nightDim);
-};
+renderEmbedded();
+window.onEchoState=function(state){ if(state.pinnedNotice!=null) document.getElementById("notice").textContent=state.pinnedNotice; document.body.classList.toggle("night",!!state.nightDim); };
 </script>
 </body>
 </html>

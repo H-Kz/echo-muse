@@ -64,7 +64,8 @@ pwsh scripts/set-sdk-token.ps1 mgst_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx 
 - 待機画面は WebView シェルになり、`/sdcard/echo-muse/dashboard/index.html` を表示します。ファイルが更新されると自動で再読み込みします
 - ペアリング済みデバイスコマンド `dashboard.html.get` / `dashboard.html.update` で、Muse がデバイス内の HTML を直接読み取り・置換できます（adb push 不要）
 - 会話中もダッシュボード（壁紙）が残り、左半分に字幕を表示します。アプリは `window.onEchoCaption({userText, museText, speaking, active, status})` を呼び、HTML が未定義の場合は標準の字幕パネルを表示します
-- ダッシュボードのテンプレートは `dashboard/index.html` にあります（時計・天気・予定・壁紙）。実際の予定や壁紙 URL は含みません
+- ダッシュボードのテンプレートは `dashboard/index.html` にあります（時計・天気・予定・壁紙）。実際の予定や壁紙 URL は含みません。APK に同梱する初期ページ（`app/src/main/assets/dashboard/index.html`）も同じ内容です
+- 左下のアバターとボタンは、画面の下から約 28vh に重なります。テンプレートは CSS 変数 `--safe-top` / `--safe-right` / `--safe-bottom` / `--safe-left` で Safe Area を定義し、ウィジェットと標準の字幕パネルをその内側に収めます
 
 ### Muse 側でやっていること
 
@@ -72,7 +73,7 @@ pwsh scripts/set-sdk-token.ps1 mgst_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx 
   - 構図の決まり（これを見た Muse が再現できるように）:
     - 横長 2:1（例: 1920×960）。画面は 960×480
     - **キャラクターは右半分に大きく描く**。左半分は時計・天気・予定のウィジェットと、会話中の字幕が重なるため、暗めで要素の少ない余白にする
-    - キャラクターが左半分にはみ出さないこと。左下（下から約 22vh）はアバターアイコンとボタンが重なる
+    - キャラクターが左半分にはみ出さないこと。左下（下から約 28vh）はアバターアイコンとボタンが重なる
     - その日の天気・季節・時間帯を背景と服装・小物で表現する（例: 雨なら傘、雪なら防寒着）
     - 画像内に文字・ロゴ・透かしを入れない
 - **予定の自動同期（定期実行）**: Muse の定期実行が1時間ごとにカレンダーを確認し、今日・明日の予定が変わったときだけダッシュボード HTML の埋め込み予定を更新します。実際の予定はリポジトリーに含めません
