@@ -64,9 +64,6 @@ import jp.nuits.echomuse.service.EchoMuseUiState
 import jp.nuits.echomuse.service.ErrorSeverity
 import jp.nuits.echomuse.service.ScreenStage
 import jp.nuits.echomuse.wakeword.WakeSensitivity
-import java.time.LocalDateTime
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.sin
 
@@ -255,10 +252,8 @@ class MainActivity : Activity() {
     // Standby views
     private lateinit var micState: TextView
     private lateinit var talk: TextView
-    private lateinit var walk: StandbyMotion
-    private lateinit var clockTextView: TextView
-    private lateinit var dateTextView: TextView
-    private lateinit var pinnedNoticeView: TextView
+    private lateinit var dashboard: DashboardView
+    private lateinit var standbyControls: FrameLayout
     private lateinit var standbyNightBtn: TextView
     private lateinit var standbyPrimaryCard: FrameLayout
     private lateinit var standbyAvatarImage: ImageView
@@ -311,8 +306,8 @@ class MainActivity : Activity() {
     private var lastRenderedTranscript = ""
 
     companion object {
-        private val TIME_FMT = DateTimeFormatter.ofPattern("HH:mm")
-        private val DATE_FMT = DateTimeFormatter.ofPattern("M月d日　EEEE", Locale.JAPANESE)
+        private const val DASHBOARD_CHECK_MS = 60_000L
+        private val CONTROL_SHIFTS = listOf(4f to -3f, -3f to 4f, 3f to 3f, -4f to -4f)
         private const val REQ_PERMISSIONS = 2001
     }
 
@@ -334,11 +329,13 @@ class MainActivity : Activity() {
             }
         }
         clockJob = uiScope.launch {
+            var tick = 0
             while (isActive) {
-                updateClockText()
-                walk.tick(standbyContainer.isShown && hasWindowFocus() && settingsOverlay.visibility != View.VISIBLE,
-                    EchoMuseRuntime.state.value.nightDimEnabled)
-                delay(1000L)
+                delay(DASHBOARD_CHECK_MS)
+                dashboard.checkForUpdate()
+                // The page handles its own burn-in protection; the native buttons drift a few pixels.
+                val (x, y) = CONTROL_SHIFTS[tick++ % CONTROL_SHIFTS.size]
+                standbyControls.animate().translationX(x).translationY(y).setDuration(2000).start()
             }
         }
     }
@@ -359,6 +356,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         resumed = true
+        dashboard.checkForUpdate()
         renderState(EchoMuseRuntime.state.value)
         applyImmersiveFullscreen()
         EchoMuseRuntime.refreshPermissions()
@@ -404,7 +402,7 @@ class MainActivity : Activity() {
     override fun onPause() {
         resumed = false
         super.onPause()
-        walk.stop()
+        dashboard.setActive(false)
         releaseClip()
     }
 
@@ -414,6 +412,7 @@ class MainActivity : Activity() {
         callLiveSurface?.release()
         callLiveSurface = null
         clockJob?.cancel()
+        dashboard.destroy()
         uiScope.cancel()
         super.onDestroy()
     }
@@ -473,7 +472,6 @@ class MainActivity : Activity() {
         rootFrame.addView(dimScrimView, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
 
         setContentView(rootFrame)
-        updateClockText()
     }
 
     private val mint = 0xFF9AF4E3.toInt()
@@ -509,66 +507,12 @@ class MainActivity : Activity() {
         setOnClickListener { action() }
     }
 
-    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
-        if (event.actionMasked == MotionEvent.ACTION_DOWN) walk.touch(true)
-        val handled = super.dispatchTouchEvent(event)
-        if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) {
-            walk.touch(false)
-        }
-        return handled
-    }
-
     private fun buildStandbyLayout() = FrameLayout(this).apply {
-        val lake = ImageView(context).apply {
-            setImageResource(R.drawable.lake)
-            scaleType = ImageView.ScaleType.FIT_XY
-            translationX = 55f
-        }
-        place(lake, -67, -34, 1094, 548)
-        val shade = View(context).apply {
-            background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
-                intArrayOf(0x000A1536, 0x9E0A1536.toInt(), 0xBB0B1639.toInt()))
-            alpha = 0f
-        }
-        place(shade, 240, 0, 720, 480)
+        dashboard = DashboardView(context)
+        addView(dashboard, MATCH_PARENT, MATCH_PARENT)
         val panel = FrameLayout(context).apply { clipChildren = false }
+        standbyControls = panel
         addView(panel, MATCH_PARENT, MATCH_PARENT)
-        val brand = LinearLayout(context).apply {
-            gravity = Gravity.CENTER_VERTICAL
-            addView(label("Echo Muse", 24, true).apply { icon(R.drawable.ic_wave, 34, mint) })
-            micState = label("", 17, true).apply { setPadding(12, 0, 0, 0) }
-            addView(micState)
-        }
-        panel.place(brand, 40, 28, 310, 54)
-        standbyNightBtn = roundButton(R.drawable.ic_moon, "夜間モード") { EchoMuseRuntime.toggleNightDim() }
-        panel.place(standbyNightBtn, 356, 28, 54, 54)
-        val gear = roundButton(R.drawable.ic_gear, "設定") {
-            walk.stop()
-            renderSettings(EchoMuseRuntime.state.value)
-            settingsOverlay.visibility = View.VISIBLE
-        }
-        panel.place(gear, 424, 28, 54, 54)
-        val clock = FrameLayout(context).apply {
-            clockTextView = label("", 144).apply {
-                typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
-                letterSpacing = -0.04f
-                gravity = Gravity.START or Gravity.CENTER_VERTICAL
-            }
-            place(clockTextView, 0, 0, 420, 170)
-            dateTextView = label("", 26).apply { gravity = Gravity.START or Gravity.CENTER_VERTICAL }
-            place(dateTextView, 9, 157, 410, 42)
-            pinnedNoticeView = label("", 17).apply { gravity = Gravity.START or Gravity.CENTER_VERTICAL }
-            place(pinnedNoticeView, 9, 200, 426, 56)
-        }
-        panel.place(clock, 35, 105, 440, 256)
-        clock.pivotY = 105f
-        clock.pivotX = 172f
-        val portrait = FrameLayout(context).apply {
-            background = roundedBg(0x17FFFFFF, 224f)
-        }
-        panel.place(portrait, 496, 16, 448, 448)
-        val rim = View(context).apply { background = roundedBg(0x75FFFFFF, 214f) }
-        portrait.place(rim, 10, 10, 428, 428)
         standbyPrimaryCard = object : FrameLayout(context) {
             override fun dispatchTouchEvent(event: MotionEvent): Boolean {
                 if (event.actionMasked == MotionEvent.ACTION_DOWN &&
@@ -576,27 +520,37 @@ class MainActivity : Activity() {
                 return super.dispatchTouchEvent(event)
             }
         }.apply {
-            background = roundedBg(Color.WHITE, 210f)
-            outlineProvider = roundedOutline(210f)
+            background = roundedBg(Color.WHITE, 36f)
+            outlineProvider = roundedOutline(36f)
             clipToOutline = true
             contentDescription = "Muse と話す"
         }
-        portrait.place(standbyPrimaryCard, 14, 14, 420, 420)
+        panel.place(standbyPrimaryCard, 24, 392, 72, 72)
         standbyAvatarImage = ImageView(context).apply { scaleType = ImageView.ScaleType.FIT_CENTER }
-        standbyPrimaryCard.place(standbyAvatarImage, 19, 38, 382, 382)
+        standbyPrimaryCard.place(standbyAvatarImage, 3, 6, 66, 66)
         standbyAvatarVideo = avatarVideo()
-        standbyPrimaryCard.place(standbyAvatarVideo, 19, 38, 382, 382)
-        standbyPrimaryTitle = label("", 23, true).apply {
-            setTextColor(ink)
-            setPadding(44, 0, 44, 0)
-        }
-        standbyPrimaryCard.addView(standbyPrimaryTitle, MATCH_PARENT, MATCH_PARENT)
-        talk = label("", 25, true).apply {
+        standbyPrimaryCard.place(standbyAvatarVideo, 3, 6, 66, 66)
+        talk = label("", 20, true).apply {
+            setSingleLine()
             setTextColor(ink)
             setOnClickListener { standbyPrimaryCard.performClick() }
         }
-        panel.place(talk, 40, 372, 438, 74)
-        walk = StandbyMotion(panel, lake, shade, portrait, clock, talk, listOf(gear, standbyNightBtn, brand))
+        panel.place(talk, 106, 402, 230, 52)
+        standbyNightBtn = roundButton(R.drawable.ic_moon, "夜間モード") { EchoMuseRuntime.toggleNightDim() }
+        panel.place(standbyNightBtn, 346, 401, 54, 54)
+        val gear = roundButton(R.drawable.ic_gear, "設定") {
+            renderSettings(EchoMuseRuntime.state.value)
+            settingsOverlay.visibility = View.VISIBLE
+        }
+        panel.place(gear, 410, 401, 54, 54)
+        micState = label("", 1).apply { setPadding(10, 0, 0, 0) }
+        panel.place(micState, 468, 401, 46, 54)
+        // Connection errors, and the Muse name while no avatar is available.
+        standbyPrimaryTitle = label("", 18, true).apply {
+            background = roundedBg(0xD911172E.toInt(), 18f)
+            setPadding(16, 0, 16, 0)
+        }
+        panel.place(standbyPrimaryTitle, 24, 326, 440, 58)
     }
 
     private fun buildCallLayout() = FrameLayout(this).apply {
@@ -860,19 +814,6 @@ class MainActivity : Activity() {
             .show()
     }
 
-    private fun updateClockText() {
-        if (!::clockTextView.isInitialized) return
-        val now = LocalDateTime.now()
-        val timeText = TIME_FMT.format(now)
-        val dateText = DATE_FMT.format(now)
-        if (clockTextView.text.toString() != timeText) {
-            clockTextView.text = timeText
-        }
-        if (dateTextView.text.toString() != dateText) {
-            dateTextView.text = dateText
-        }
-    }
-
     private fun scheduleAutoScrollResume() {
         lastAutoScrollResetJob?.cancel()
         lastAutoScrollResetJob = uiScope.launch {
@@ -927,7 +868,7 @@ class MainActivity : Activity() {
         callContainer.visibility = if (stage == ScreenStage.CALL) View.VISIBLE else View.GONE
         setupContainer.visibility = if (stage == ScreenStage.SETUP) View.VISIBLE else View.GONE
 
-        if (stage != ScreenStage.STANDBY) walk.stop()
+        dashboard.setActive(resumed && stage == ScreenStage.STANDBY)
         // The live H.264 decoder and local avatar clips share the hardware decoder.
         if (stage == ScreenStage.SETUP || (stage == ScreenStage.CALL && st.videoCallEnabled)) releaseClip()
         ensureStillBitmapLoaded(st.avatarAssets)
@@ -948,20 +889,19 @@ class MainActivity : Activity() {
         val action = when (st.errorSeverity) {
             ErrorSeverity.AUTH_REQUIRED -> "再ペアリングを開始"
             ErrorSeverity.NETWORK_WARNING -> "再接続"
-            else -> if (blocked) "本体上部のボタンでマイクをON" else "タップして話す"
+            else -> if (blocked) "本体ボタンでマイクON" else "タップして話す"
         }
         if (talk.text != action) {
             talk.text = action
-            val inset = if (blocked || st.errorSeverity != ErrorSeverity.NONE) 0 else 109
+            val inset = if (blocked || st.errorSeverity != ErrorSeverity.NONE) 0 else 14
             talk.setPadding(inset, 0, inset, 0)
-            talk.background = roundedBg(if (blocked) 0x20FFFFFF else mint, 37f)
+            talk.background = roundedBg(if (blocked) 0xB311172E.toInt() else mint, 26f)
             talk.setTextColor(if (blocked) Color.WHITE else ink)
             if (blocked || st.errorSeverity != ErrorSeverity.NONE) talk.setCompoundDrawables(null, null, null, null)
-            else talk.icon(R.drawable.ic_mic, 30, ink)
+            else talk.icon(R.drawable.ic_mic, 26, ink)
         }
         if (micState.tag != muted) {
             micState.tag = muted
-            micState.text = if (muted) "マイクOFF" else ""
             micState.contentDescription = if (muted) "マイクOFF" else "マイクON"
             micState.setTextColor(0xFFFF949A.toInt())
             micState.icon(if (muted) R.drawable.ic_muted else R.drawable.ic_mic, 25,
@@ -972,7 +912,7 @@ class MainActivity : Activity() {
             standbyNightBtn.icon(if (st.nightDimEnabled) R.drawable.ic_sun else R.drawable.ic_moon, 26)
             standbyNightBtn.contentDescription = if (st.nightDimEnabled) "通常の明るさ" else "夜間モード"
         }
-        pinnedNoticeView.text = st.pinnedNotice.ifEmpty { if (!st.linkConnected) st.linkStatusText else "" }
+        dashboard.setState(st.pinnedNotice, st.nightDimEnabled, st.linkConnected)
         val hasAvatar = st.errorSeverity == ErrorSeverity.NONE && st.avatarAssets.hasAnyMedia
         standbyPrimaryTitle.visibility = if (hasAvatar) View.GONE else View.VISIBLE
         if (hasAvatar) {
