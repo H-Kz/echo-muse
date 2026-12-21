@@ -29,7 +29,7 @@ This is an unofficial personal project, not a Meta or Amazon product. Device mod
 
 ### What Muse does on its side
 
-- **Wallpaper generation**: Muse generates a character illustration matching the day's weather and season, and reflects it as the dashboard wallpaper. The image is cached on the device, so the display survives after the distribution link is deleted. Generated images are not in this repository.
+- **Wallpaper generation**: Muse generates a character illustration matching the day's weather and season, and reflects it as the dashboard wallpaper. The image is downscaled to 960×480 and embedded directly in the dashboard HTML, so no public link is created. Generated images are not in this repository.
   - Composition rules (so another Muse can reproduce it):
     - Landscape 2:1 (e.g. 1920×960); the screen is 960×480
     - **Draw the character large on the right half.** The left half holds the clock, weather, schedule, and call captions, so keep it dark and uncluttered
