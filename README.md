@@ -81,6 +81,49 @@ pwsh scripts/set-sdk-token.ps1 mgst_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx 
 
 このフォークでは、待機画面を外部 HTML のダッシュボードに置き換えています。APK を再ビルドしなくても、Muse（パーソナルエージェント）側から画面の中身を自由に更新できるようにするためです。
 
+### コンポーネント図
+
+Muse 側、外部サービス、端末内の各コンポーネントと、その間の流れは次のとおりです。更新の向きは Muse → 端末の一方向で、端末が外部の HTML を取得しに行くことはありません。
+
+```mermaid
+flowchart TB
+    subgraph Muse["Muse 側"]
+        Agent["Muse（対話・手動更新）"]
+        CalSync["スケジュール実行<br/>カレンダー同期（毎時）"]
+        WallGen["スケジュール実行<br/>壁紙生成（毎朝）"]
+        Gallery["壁紙ギャラリー<br/>（生成画像の集約・閲覧用）"]
+    end
+
+    subgraph External["外部サービス"]
+        Calendar["カレンダー<br/>（予定の取得元）"]
+        WeatherAPI["天気 API<br/>（Open-Meteo）"]
+        ImageGen["画像生成"]
+    end
+
+    subgraph Device["Echo Show 5（端末内）"]
+        App["端末アプリ<br/>（音声会話・ペアリング・<br/>デバイスコマンド受付）"]
+        HTML["Dashboard HTML<br/>dashboard/index.html<br/>（予定・壁紙を埋め込み済み）"]
+        WebView["WebView シェル<br/>（待機画面の表示）"]
+        Avatar["アバター・ボタン<br/>（アプリ側 UI）"]
+    end
+
+    CalSync -->|"予定を取得"| Calendar
+    WallGen -->|"今日・昨日の天気を確認"| WeatherAPI
+    WallGen -->|"イラスト生成"| ImageGen
+    WallGen -->|"日付ごとに保存"| Gallery
+
+    Agent -->|"dashboard.html.get / update"| App
+    CalSync -->|"dashboard.html.get / update"| App
+    WallGen -->|"dashboard.html.get / update"| App
+
+    App -->|"所有者チェック・検証・<br/>原子的に置き換え"| HTML
+    App -->|"再読み込みを通知"| WebView
+    HTML -->|"表示"| WebView
+    WebView -->|"天気を直接取得"| WeatherAPI
+    App -->|"字幕コールバック<br/>window.onEchoCaption"| HTML
+    Avatar -.->|"左下に重ねて表示"| WebView
+```
+
 ### アプリ側の変更
 
 - 待機画面は WebView シェルになり、`/sdcard/echo-muse/dashboard/index.html` を表示します。ファイルが更新されると自動で再読み込みします
