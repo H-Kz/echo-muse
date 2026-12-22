@@ -2,27 +2,27 @@
 
 [English README](README.en.md)
 
-Echo Show 5 を、Alexa の代わりに **Muse（Meta のパーソナルエージェント）が住む画面**にするためのアプリです。
+Echo Show 5 を、Alexa の代わりに **Muse（Meta のパーソナルエージェント）が住む画面**にしちゃうアプリだよ。
 
 ![ダッシュボードのイメージ](docs/dashboard.svg)
 
-「Hey Muse」と話しかけると、そのまま声で会話できます。話した内容と Muse の返事は画面に字幕で出ます。
+「Hey Muse」と話しかけると、そのまま声でお話しできるよ。話した内容と Muse の返事は、画面に字幕で出てくるの。
 
-待機中は、時計・天気・予定が見えるダッシュボード画面になります。壁紙は Muse がその日の天気や季節に合わせて生成したイラストで、キャラクターは右側、時計などは左側に置いてあります。
+待機中は、時計・天気・予定が見えるダッシュボード画面になるよ。壁紙は Muse がその日の天気や季節に合わせて生成したイラストで、キャラクターは右側、時計などは左側に置いてあるの。
 
-このフォークでやったことは、大きく3つです。
+このフォークでやったことは、大きく3つあるよ。
 
-- **待機画面を HTML にした** — アプリを作り直さなくても、Muse が画面の中身（時計・天気・予定・壁紙）を自由に書き換えられる
-- **会話中も壁紙が残る** — 左側に字幕、右側は壁紙のまま。話しかけた瞬間に画面が全部切り替わらない
-- **Muse が裏側で世話をする** — 壁紙の生成、予定の自動同期（1時間ごと）、画面の直接更新を Muse 側の定期実行で回している
+- **待機画面を HTML にした** — アプリを作り直さなくても、Muse が画面の中身（時計・天気・予定・壁紙）を自由に書き換えられるよ
+- **会話中も壁紙が残る** — 左側に字幕、右側は壁紙のまま。話しかけた瞬間に画面が全部切り替わっちゃわないの
+- **Muse が裏側で世話をする** — 壁紙の生成、予定の自動同期（1時間ごと）、画面の直接更新を Muse 側の定期実行で回してるよ
 
-つまり、アプリ側は「声と画面の土台」、Muse 側は「中身を毎日更新する係」という分担です。詳しい仕組みは下の方に書いてあります。
+つまり、アプリ側は「声と画面の土台」、Muse 側は「中身を毎日更新する係」っていう分担なの。詳しい仕組みは下の方に書いてあるよ。
 
-なお、これは非公式の個人プロジェクトです。Meta や Amazon の公式製品ではありません。端末の改造手順はここには書きません。
+なお、これは非公式の個人プロジェクトだよ。Meta や Amazon の公式製品じゃないの。端末の改造手順はここには書かないね。
 
 ## 技術概要
 
-Amazon Echo Show 5（第2世代 / `C76N8S` / コードネーム `cronos`、LineageOS 18.1）上で Meta の [muse-gadget-sdk](https://github.com/facebookincubator/muse-gadget-sdk) プロトコルおよび「Hey Muse」ウェイクワードエンジンをネイティブ動作させ、Alexa のようにハンズフリー音声対話とリアルタイム字幕・公式アバター表示を行う Android スマートディスプレイ実装です。
+Amazon Echo Show 5（第2世代 / `C76N8S` / コードネーム `cronos`、LineageOS 18.1）上で Meta の [muse-gadget-sdk](https://github.com/facebookincubator/muse-gadget-sdk) プロトコルおよび「Hey Muse」ウェイクワードエンジンをネイティブ動作させ、Alexa のようにハンズフリー音声対話とリアルタイム字幕・公式アバター表示を行う Android スマートディスプレイ実装なの。
 
 ## 構成
 
@@ -43,14 +43,14 @@ Amazon Echo Show 5（第2世代 / `C76N8S` / コードネーム `cronos`、Linea
 
 ## ビルドとテスト
 
-`armeabi-v7a` 向けのネイティブライブラリと公式プロトコル適合テストベクターはリポジトリーに同梱されているため、クローン直後に単体テストと APK ビルドを実行できます。
+`armeabi-v7a` 向けのネイティブライブラリと公式プロトコル適合テストベクターはリポジトリーに同梱されているため、クローン直後に単体テストと APK ビルドを実行できるよ。
 
 ```powershell
 .\gradlew.bat testDebugUnitTest assembleDebug
 adb install -r app\build\outputs\apk\debug\app-debug.apk
 ```
 
-ネイティブライブラリ（`libmuse_wakeword.so` / `libmuse_opus.so`）をソースから再ビルドする場合は、Android NDK を導入したうえで `muse-gadget-sdk` を `.cache/muse-gadget-sdk` に取得してビルドスクリプトを実行します（`ANDROID_NDK_HOME` / `ANDROID_SDK_ROOT` または標準の Android SDK パスを自動検出します）。
+ネイティブライブラリ（`libmuse_wakeword.so` / `libmuse_opus.so`）をソースから再ビルドする場合は、Android NDK を導入したうえで `muse-gadget-sdk` を `.cache/muse-gadget-sdk` に取得してビルドスクリプトを実行してね（`ANDROID_NDK_HOME` / `ANDROID_SDK_ROOT` または標準の Android SDK パスを自動検出してくれるよ）。
 
 ```powershell
 mise run verify-interop
@@ -60,30 +60,30 @@ python scripts/build_opus.py
 
 ## 初回セットアップ（Muse アプリとのペアリング）
 
-1. [gadgets.muse.ai/settings/sdk-tokens](https://gadgets.muse.ai/settings/sdk-tokens) で SDK トークン（`mgst_...`、48文字）を発行します。
-2. Echo Show 5 を USB（または同一 LAN のワイヤレス ADB）で接続し、以下を実行してトークン登録と BLE ペアリング受付（10分間）を開始します（本体画面から直接入力することも可能です）。
+1. [gadgets.muse.ai/settings/sdk-tokens](https://gadgets.muse.ai/settings/sdk-tokens) で SDK トークン（`mgst_...`、48文字）を発行してね。
+2. Echo Show 5 を USB（または同一 LAN のワイヤレス ADB）で接続し、以下を実行してトークン登録と BLE ペアリング受付（10分間）を開始してね（本体画面から直接入力することもできるよ）。
 
 ```powershell
 pwsh scripts/set-sdk-token.ps1 mgst_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx -OpenPairing
 ```
 
-3. スマートフォンの **Muse** アプリを開き、**Settings > Devices > Developer mode** で **Allow community devices** を有効にします。
-4. **Settings > Devices > ＋ (Add Device)** から、Echo Show 5 の画面に表示されている **`MuseGadgetXXXXXX`** を選択し、案内される現在の Wi-Fi 接続を選んで完了します。
+3. スマートフォンの **Muse** アプリを開き、**Settings > Devices > Developer mode** で **Allow community devices** を有効にしてね。
+4. **Settings > Devices > ＋ (Add Device)** から、Echo Show 5 の画面に表示されている **`MuseGadgetXXXXXX`** を選択し、案内される現在の Wi-Fi 接続を選んで完了だよ。
 
-ペアリング完了後は待機時計画面に移行し、**「Hey Muse」** と話しかけるか画面の **「タップして話す」** を押すだけでリアルタイム音声対話が始まります。
+ペアリングが終わると待機時計画面に移って、**「Hey Muse」** と話しかけるか画面の **「タップして話す」** を押すだけでリアルタイム音声対話が始まるよ。
 
 ## 電波法・運用上の注意
 
-- LineageOS 導入時に `/system/vendor/build.prop` へ `ro.boot.wificountrycode=JP` を設定し、`Wifi Country Code = JP` で動作させています。
-- 5GHz 帯の屋外・親機制限を避けるため、端末の Wi-Fi テザリング（SoftAP）機能は使用しないでください。
+- LineageOS 導入時に `/system/vendor/build.prop` へ `ro.boot.wificountrycode=JP` を設定し、`Wifi Country Code = JP` で動作させてるよ。
+- 5GHz 帯の屋外・親機制限を避けるため、端末の Wi-Fi テザリング（SoftAP）機能は使わないでね。
 
 ## このフォークでの変更と Muse 側の運用
 
-このフォークでは、待機画面を外部 HTML のダッシュボードに置き換えています。APK を再ビルドしなくても、Muse（パーソナルエージェント）側から画面の中身を自由に更新できるようにするためです。
+このフォークでは、待機画面を外部 HTML のダッシュボードに置き換えてるよ。APK を再ビルドしなくても、Muse（パーソナルエージェント）側から画面の中身を自由に更新できるようにするためなの。
 
 ### コンポーネント図
 
-Muse 側、外部サービス、端末内の各コンポーネントと、その間の流れは次のとおりです。更新の向きは Muse → 端末の一方向で、端末が外部の HTML を取得しに行くことはありません。
+Muse 側、外部サービス、端末内の各コンポーネントと、その間の流れはこんな感じだよ。更新の向きは Muse → 端末の一方向で、端末が外部の HTML を取得しに行くことはないの。
 
 ```mermaid
 flowchart TB
@@ -126,34 +126,34 @@ flowchart TB
 
 ### アプリ側の変更
 
-- 待機画面は WebView シェルになり、`/sdcard/echo-muse/dashboard/index.html` を表示します。ファイルが更新されると自動で再読み込みします
-- ペアリング済みデバイスコマンド `dashboard.html.get` / `dashboard.html.update` で、Muse がデバイス内の HTML を直接読み取り・置換できます（adb push 不要）
-- 会話中もダッシュボード（壁紙）が残り、左半分に字幕を表示します。アプリは `window.onEchoCaption({userText, museText, speaking, active, status})` を呼び、HTML が未定義の場合は標準の字幕パネルを表示します
-- ダッシュボードのテンプレートは `dashboard/index.html` にあります（時計・天気・予定・壁紙）。実際の予定や壁紙 URL は含みません。APK に同梱する初期ページ（`app/src/main/assets/dashboard/index.html`）も同じ内容です
-- 左下のアバターとボタンは、画面の下から約 29vh に重なります。テンプレートは CSS 変数 `--safe-top` / `--safe-right` / `--safe-bottom` / `--safe-left` で Safe Area を定義し、ウィジェットと標準の字幕パネルをその内側に収めます
-- アプリを更新しても、デバイス内の `index.html` は上書きしません。テンプレートの変更を使うには、`dashboard.html.update` などで反映します
-- テンプレートの壁紙は、同じフォルダーの `config.js` に `window.DASH_CONFIG = { wallpaperUrl: "..." };` があればその画像、なければ `wallpaper.webp` を使います。どちらも `.gitignore` の対象です
-- 照度センサーで部屋の暗さを判定し、夜間モードを自動で切り替えます（10 ルクス以下が 10 秒続くと夜間、30 ルクス以上が 3 秒続くと通常）。月のボタンで手動にした設定は、次に部屋の明るさが変わるまで優先されます。夜間はボタンとアバターも暗くし、縁取りは明滅しない一定の暗い光にします。色は約 3 秒かけて変わります。アバターは Muse の黒背景版を優先して受け取り、丸の背景も素材に合わせます（黒背景版がなければ白背景版）。待機・会話・設定などの画面は約 0.6 秒のフェードで切り替わります。画面の明るさは、Android の自動調光がオンなら Android に任せ、オフのときだけアプリが会話中も含めて下げます
-- 文字は、アプリに同梱した Noto Sans JP で表示します（オフラインでも同じ表示）。HTML からは `file:///android_asset/dashboard/fonts/NotoSansJP.ttf` を `@font-face` で読み込みます
+- 待機画面は WebView シェルになり、`/sdcard/echo-muse/dashboard/index.html` を表示します。ファイルが更新されると自動で再読み込みしてくれるよ
+- ペアリング済みデバイスコマンド `dashboard.html.get` / `dashboard.html.update` で、Muse がデバイス内の HTML を直接読み取り・置換できるよ（adb push 不要）
+- 会話中もダッシュボード（壁紙）が残り、左半分に字幕を表示するよ。アプリは `window.onEchoCaption({userText, museText, speaking, active, status})` を呼び、HTML が未定義の場合は標準の字幕パネルを表示するの
+- ダッシュボードのテンプレートは `dashboard/index.html` にあるよ（時計・天気・予定・壁紙）。実際の予定や壁紙 URL は含んでないの。APK に同梱する初期ページ（`app/src/main/assets/dashboard/index.html`）も同じ内容だよ
+- 左下のアバターとボタンは、画面の下から約 29vh に重なるよ。テンプレートは CSS 変数 `--safe-top` / `--safe-right` / `--safe-bottom` / `--safe-left` で Safe Area を定義して、ウィジェットと標準の字幕パネルをその内側に収めてるの
+- アプリを更新しても、デバイス内の `index.html` は上書きしないよ。テンプレートの変更を使うには、`dashboard.html.update` などで反映してね
+- テンプレートの壁紙は、同じフォルダーの `config.js` に `window.DASH_CONFIG = { wallpaperUrl: "..." };` があればその画像、なければ `wallpaper.webp` を使います。どちらも `.gitignore` の対象だよ
+- 照度センサーで部屋の暗さを判定し、夜間モードを自動で切り替えるよ（10 ルクス以下が 10 秒続くと夜間、30 ルクス以上が 3 秒続くと通常）。月のボタンで手動にした設定は、次に部屋の明るさが変わるまで優先されるの。夜間はボタンとアバターも暗くし、縁取りは明滅しない一定の暗い光にするよ。色は約 3 秒かけて変わるの。アバターは Muse の黒背景版を優先して受け取って、丸の背景も素材に合わせるよ（黒背景版がなければ白背景版）。待機・会話・設定などの画面は約 0.6 秒のフェードで切り替わるの。画面の明るさは、Android の自動調光がオンなら Android に任せ、オフのときだけアプリが会話中も含めて下げるよ
+- 文字は、アプリに同梱した Noto Sans JP で表示するよ（オフラインでも同じ表示）。HTML からは `file:///android_asset/dashboard/fonts/NotoSansJP.ttf` を `@font-face` で読み込むの
 
 ### Muse 側でやっていること
 
-- **壁紙の画像生成**: その日の天気・季節に合わせたキャラクターイラストを Muse が生成し、ダッシュボードの壁紙として反映します。画像は960×480に縮小してダッシュボードHTMLへ直接埋め込むため、公開リンクは作りません。生成画像そのものはリポジトリーに含めません
-  - 構図の決まり（これを見た Muse が再現できるように）:
+- **壁紙の画像生成**: その日の天気・季節に合わせたキャラクターイラストを Muse が生成して、ダッシュボードの壁紙として反映するよ。画像は960×480に縮小してダッシュボードHTMLへ直接埋め込むから、公開リンクは作らないの。生成画像そのものはリポジトリーに含めないよ
+  - 構図の決まり（これを見た Muse が再現できるようにね）:
     - 横長 2:1（例: 1920×960）。画面は 960×480
     - **キャラクターは右半分に大きく描く**。左半分は時計・天気・予定のウィジェットと、会話中の字幕が重なるため、暗めで要素の少ない余白にする
-    - キャラクターが左半分にはみ出さないこと。左下（下から約 29vh）はアバターアイコンとボタンが重なる
+    - キャラクターが左半分にはみ出さないようにしてね。左下（下から約 29vh）はアバターアイコンとボタンが重なるよ
     - その日の天気・季節・時間帯を背景と服装・小物で表現する（例: 雨なら傘、雪なら防寒着）
-    - 画像内に文字・ロゴ・透かしを入れない
-- **予定の自動同期（定期実行）**: Muse の定期実行が1時間ごとにカレンダーを確認し、今日・明日の予定が変わったときだけダッシュボード HTML の埋め込み予定を更新します。実際の予定はリポジトリーに含めません
-- **ダッシュボードの直接更新**: レイアウトやフォントの調整は、Muse が `dashboard.html.get` で現在の HTML を読み、書き換えて `dashboard.html.update` で反映します
-  - 更新のたびに `dashboard.html.get` で最新版を読んでから編集する。手元の古い HTML をもとにすると、ほかの変更を消してしまう
-  - `dashboard.html.get` が返す `sha256` を `dashboard.html.update` の `expected_sha256` に渡すと、読んだあとに HTML が変わっていた場合は `conflict` で失敗し、上書きを防げる
-  - 画面の下 29vh は空けておく。テンプレートを使わない HTML でも、ウィジェットを囲む要素の下余白を 29vh 以上にする
-- **メモ表示**: `display.card` で待機画面に短いメモをピン留めできます
+    - 画像内に文字・ロゴ・透かしは入れないでね
+- **予定の自動同期（定期実行）**: Muse の定期実行が1時間ごとにカレンダーを確認して、今日・明日の予定が変わったときだけダッシュボード HTML の埋め込み予定を更新するよ。実際の予定はリポジトリーに含めないの
+- **ダッシュボードの直接更新**: レイアウトやフォントの調整は、Muse が `dashboard.html.get` で現在の HTML を読んで、書き換えて `dashboard.html.update` で反映するよ
+  - 更新のたびに `dashboard.html.get` で最新版を読んでから編集してね。手元の古い HTML をもとにすると、ほかの変更を消しちゃうよ
+  - `dashboard.html.get` が返す `sha256` を `dashboard.html.update` の `expected_sha256` に渡すと、読んだあとに HTML が変わっていた場合は `conflict` で失敗して、上書きを防げるよ
+  - 画面の下 29vh は空けておいてね。テンプレートを使わない HTML でも、ウィジェットを囲む要素の下余白を 29vh 以上にするの
+- **メモ表示**: `display.card` で待機画面に短いメモをピン留めできるよ
 
-天気はダッシュボード HTML が Open-Meteo から直接取得します（地点は東京23区に固定）。カレンダー URL やトークンなどの秘密情報は、デバイス内と Muse 側だけに置き、リポジトリーには含めません。
+天気はダッシュボード HTML が Open-Meteo から直接取得するよ（地点は東京23区に固定）。カレンダー URL やトークンなどの秘密情報は、デバイス内と Muse 側だけに置いて、リポジトリーには含めないの。
 
 ## ライセンス
 
-本リポジトリーのコードは [MIT License](LICENSE) の下で公開されています。同梱のネイティブライブラリおよびプロトコル適合テストベクターに含まれるサードパーティ製オープンソースソフトウェアの著作権表示・ライセンス条件については [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) を参照してください。
+本リポジトリーのコードは [MIT License](LICENSE) の下で公開されてるよ。同梱のネイティブライブラリおよびプロトコル適合テストベクターに含まれるサードパーティ製オープンソースソフトウェアの著作権表示・ライセンス条件については [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) を見てね。
