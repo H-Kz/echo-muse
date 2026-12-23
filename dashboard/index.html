@@ -55,6 +55,8 @@
   #events li:only-child .title { white-space:normal; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; }
   #events li.empty { opacity:.7; font-size:5vh; }
   body.night #bg, body.night #scrim, body.night #wrap { filter:brightness(.45); }
+  /* ネイティブ下部UI重畳領域の目印（空DIV・不可視）: アバター/タップして話す/月・設定・マイクがこの上に重なる。ここに要素を置かない */
+  #native-ui-overlay { position:absolute; left:0; bottom:0; width:55%; height:21vh; pointer-events:none; }
 </style>
 </head>
 <body>
@@ -81,6 +83,8 @@
     </div>
   </div>
 </div>
+<!-- ネイティブ下部UI重畳領域: アバター/タップして話す/各種アイコンがこの上に重なる。ここに要素を置かない -->
+<div id="native-ui-overlay" aria-hidden="true"></div>
 <script src="config.js"></script>
 <script>
 "use strict";
